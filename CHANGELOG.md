@@ -7,18 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-14
+## [1.0.1] - 2026-12-14
 
 ### Added
-- 3D view of any point in Switzerland showing the sun's position, the terrain horizon and building shadows
+- 3D view of sun position, terrain horizon and building shadows for any spot in Switzerland
 - Hovering the day profile bar shows the time and what is casting the shadow at that moment
-- The date presets now mark the 21st of every other month with a dot
-- The scene now gets darker at dusk and at night, depending on how high the sun is
+- Date presets now include the 21st of every other month
+- The scene darkens at dusk and at night according to the sun's height
 
 ### Changed
-- The map now opens with aerial imagery and trees shown by default
-- The share button now shows an icon
+- Aerial imagery and trees are now shown by default, and the share button has a clearer icon
+- The selected date is always shown as dd.mm.yyyy, whatever the browser language
 
 ### Fixed
 - The measuring point no longer sits below the terrain when the page first loads
+- Terrain no longer casts wrong shadows in the 3D view
 
