@@ -262,7 +262,7 @@ function update() {
   $('tl').textContent = hm(st.t);
   $('t').value = st.t;
   $('d').value = `${st.y}-${pad(st.mo)}-${pad(st.d)}`;
-  for (const b of document.querySelectorAll('#presets .chip')) b.setAttribute('aria-pressed', b.dataset.md === `${pad(st.mo)}-${pad(st.d)}`);
+  for (const b of document.querySelectorAll('#presets [data-md]')) b.setAttribute('aria-pressed', b.dataset.md === `${pad(st.mo)}-${pad(st.d)}`);
   $('sRise').textContent = dt.rise == null ? '–' : hm(dt.rise);
   $('sSet').textContent = dt.set == null ? '–' : hm(dt.set);
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
