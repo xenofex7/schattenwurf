@@ -2,7 +2,7 @@
 
 **Sun or shade? Sun position, terrain horizon and building shadows for any point in Switzerland, in 3D.**
 
-👉 **[xenofex7.github.io/schattenwurf](https://xenofex7.github.io/schattenwurf/)**
+**[xenofex7.github.io/schattenwurf](https://xenofex7.github.io/schattenwurf/)**
 
 Search an address or click anywhere on the map (garden, terrace, roof) and Schattenwurf tells you when that
 spot gets direct sunlight on any day of the year: behind which mountain the sun disappears, when a neighbouring
