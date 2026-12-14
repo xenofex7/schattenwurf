@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import SunCalc from 'suncalc';
+import * as SunCalc from 'suncalc';
 import { hm, compass, offsetH, toUtc, sunPos, dayTimes, refraction, rad } from '../src/sun.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b} (tol ${tol})`);
@@ -45,19 +45,16 @@ test('refraction is about half a degree at the horizon and zero at the zenith', 
   assert.equal(refraction(89), 0);
 });
 
-// SunCalc is a simpler model (about ±0.25° and ±2 min); it serves as an independent cross-check, not as the truth.
 test('sun position matches SunCalc over a year at Swiss places', () => {
   for (const [name, lat, lon] of PLACES) {
     for (let day = 0; day < 365; day += 13) {
       for (let h = 5; h <= 19; h += 2) {
         const utc = Date.UTC(2026, 0, 1 + day, h, 17);
         const ref = SunCalc.getPosition(new Date(utc), lat, lon);
-        const refEl = ref.altitude * 180 / Math.PI;
-        if (refEl < 10) continue; // SunCalc has no refraction; compare where it is small
+        if (ref.altitude < 10) continue;
         const sp = sunPos(utc, lat, lon);
-        const refAz = (ref.azimuth * 180 / Math.PI + 180 + 360) % 360;
-        near(sp.el - refraction(refEl), refEl, 0.3, `${name} elevation day ${day} ${h}h`);
-        near(sp.az, refAz, 0.35, `${name} azimuth day ${day} ${h}h`);
+        near(sp.el, ref.altitude, 0.05, `${name} elevation day ${day} ${h}h`);
+        near(sp.az, ref.azimuth, 0.05, `${name} azimuth day ${day} ${h}h`);
       }
     }
   }
@@ -72,7 +69,7 @@ test('known values: Bern, 21 June 2026, true solar noon', () => {
   near(sp.az, 180, 1, 'noon azimuth');
 });
 
-test('sunrise and sunset match SunCalc within 3 minutes', () => {
+test('sunrise and sunset match SunCalc within 1 minute', () => {
   for (const [name, lat, lon] of PLACES) {
     for (const [mo, d] of [[1, 10], [3, 21], [6, 21], [9, 22], [12, 21]]) {
       const dt = dayTimes(2026, mo, d, lat, lon);
@@ -81,8 +78,8 @@ test('sunrise and sunset match SunCalc within 3 minutes', () => {
         const ms = date.getTime();
         return (ms - Date.UTC(2026, mo - 1, d)) / 60000 + offsetH(ms) * 60;
       };
-      near(dt.rise, local(ref.sunrise), 3, `${name} sunrise ${d}.${mo}.`);
-      near(dt.set, local(ref.sunset), 3, `${name} sunset ${d}.${mo}.`);
+      near(dt.rise, local(ref.sunrise), 1, `${name} sunrise ${d}.${mo}.`);
+      near(dt.set, local(ref.sunset), 1, `${name} sunset ${d}.${mo}.`);
     }
   }
 });
