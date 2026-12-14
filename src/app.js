@@ -137,15 +137,17 @@ async function groundHeight() {
 /** Height of the measuring point: top of a building if the point is on one, otherwise the ground. */
 async function pointHeight() {
   if (st.h != null) return st.h;
+  let surface = NaN, ground = NaN;
   try {
     await ready.tiles;
     if (scene.sampleHeightSupported) {
       const [c] = await scene.sampleHeightMostDetailed([C.Cartographic.fromDegrees(st.lon, st.lat)], [marker]);
-      if (c && Number.isFinite(c.height)) { st.h = c.height; return st.h; }
+      if (c && Number.isFinite(c.height)) surface = c.height;
     }
   } catch (e) { /* fall back to terrain */ }
-  try { st.h = await groundHeight(); } catch (e) { st.h = NaN; }
-  if (!Number.isFinite(st.h)) st.h = 0;
+  try { ground = await groundHeight(); } catch (e) {}
+  const best = Math.max(...[surface, ground].filter(Number.isFinite));
+  st.h = Number.isFinite(best) ? best : 0;
   return st.h;
 }
 
