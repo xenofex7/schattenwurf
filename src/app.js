@@ -78,6 +78,7 @@ if (viewer) {
   })();
   C.Cesium3DTileset.fromUrl(URLS.tlm, { maximumScreenSpaceError: 8 })
     .then(ts => { ts.shadows = C.ShadowMode.ENABLED; scene.primitives.add(ts); }).catch(() => {});
+  setTrees($('trees').getAttribute('aria-pressed') === 'true');
   Promise.all([ready.terrain, ready.tiles]).then(() => { if ($('msg').textContent.startsWith('3D-Daten')) msg(''); });
 
   marker = viewer.entities.add({
@@ -96,6 +97,16 @@ if (viewer) {
     const c = C.Cartographic.fromCartesian(p);
     setPoint(deg(c.longitude), deg(c.latitude), 'Gewählter Punkt', c.height, false);
   }, C.ScreenSpaceEventType.LEFT_CLICK);
+}
+
+async function setTrees(on) {
+  $('trees').setAttribute('aria-pressed', on);
+  if (!viewer) return;
+  if (!trees && on) {
+    try { trees = scene.primitives.add(await C.Cesium3DTileset.fromUrl(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
+    catch (err) { msg('Vegetationsdaten nicht erreichbar.'); }
+  }
+  if (trees) trees.show = on;
 }
 
 function setBase(v) {
@@ -341,20 +352,14 @@ $('d').addEventListener('change', e => {
 $('base').addEventListener('change', e => setBase(e.target.value));
 $('calc').addEventListener('click', calcProfile);
 $('trees').addEventListener('click', async e => {
-  const btn = e.currentTarget, on = btn.getAttribute('aria-pressed') !== 'true';
-  btn.setAttribute('aria-pressed', on);
-  if (!viewer) return;
-  if (!trees && on) {
-    try { trees = scene.primitives.add(await C.Cesium3DTileset.fromUrl(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
-    catch (err) { msg('Vegetationsdaten nicht erreichbar.'); }
-  }
-  if (trees) trees.show = on;
+  await setTrees(e.currentTarget.getAttribute('aria-pressed') !== 'true');
   st.profile = null; drawProfile(); checkHere();
 });
 $('share').addEventListener('click', async e => {
   const b = e.currentTarget;
-  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Kopiert'; } catch (err) { b.textContent = 'Kopieren nicht möglich'; }
-  setTimeout(() => { b.textContent = 'Link kopieren'; }, 1800);
+  try { await navigator.clipboard.writeText(location.href); } catch (err) { msg('Kopieren nicht möglich.'); return; }
+  b.classList.add('done'); b.title = 'Kopiert';
+  setTimeout(() => { b.classList.remove('done'); b.title = 'Link kopieren'; }, 1800);
 });
 
 /* ---------- address search (swisstopo SearchServer) ---------- */

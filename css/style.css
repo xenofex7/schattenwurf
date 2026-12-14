@@ -49,6 +49,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .chip[aria-pressed=true], .btn.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink) }
 .btn.pri { font-weight: 600 }
 .btn:disabled { opacity: .7; cursor: progress }
+.btn.icon { display: grid; place-items: center; width: 44px; padding: 0 }
+.btn.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.btn.icon .i-check, .btn.icon.done .i-share { display: none }
+.btn.icon.done .i-check { display: block }
 input[type=date], select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink) }
 .time { flex: 1 1 360px }
 .time .lbl b { color: var(--ink); font-size: 16px }

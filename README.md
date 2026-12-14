@@ -84,6 +84,7 @@ GitHub Actions runs the tests and deploys the page to GitHub Pages on every push
   national maps, SWISSIMAGE. Free geodata, used with attribution according to swisstopo's terms of use.
 - [CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache 2.0), loaded from jsDelivr.
 - [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1).
+- Icons from [Lucide](https://lucide.dev) (ISC License), inlined as SVG.
 
 ## License
 

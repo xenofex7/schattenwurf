@@ -29,12 +29,15 @@
       <select id="base">
         <option value="ch.swisstopo.pixelkarte-grau|18">Landeskarte grau</option>
         <option value="ch.swisstopo.pixelkarte-farbe|18">Landeskarte farbig</option>
-        <option value="ch.swisstopo.swissimage|19">Luftbild SWISSIMAGE</option>
+        <option value="ch.swisstopo.swissimage|19" selected>Luftbild SWISSIMAGE</option>
       </select>
     </div>
     <div class="chips">
-      <button class="chip" id="trees" aria-pressed="false">Bäume</button>
-      <button class="btn" id="share">Link kopieren</button>
+      <button class="chip" id="trees" aria-pressed="true">Bäume</button>
+      <button class="btn icon" id="share" aria-label="Link kopieren" title="Link kopieren">
+        <svg class="i-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+        <svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
     </div>
   </div>
 
