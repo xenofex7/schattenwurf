@@ -46,7 +46,7 @@ else {
     viewer = new C.Viewer('map', {
       baseLayer: false, animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
       homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: true,
-      infoBox: false, selectionIndicator: false, shadows: true, terrainShadows: C.ShadowMode.ENABLED
+      infoBox: false, selectionIndicator: false, shadows: true, terrainShadows: C.ShadowMode.RECEIVE_ONLY
     });
   } catch (e) { msg('3D-Ansicht nicht möglich: Der Browser unterstützt kein WebGL.'); }
 }

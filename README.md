@@ -15,7 +15,7 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
 
 ## Features
 
-- **Real 3D scene** with live shadows (CesiumJS): terrain (swissALTI3D), buildings (swissBUILDINGS3D),
+- **Real 3D scene** (CesiumJS) with live shadows of buildings and trees: terrain (swissALTI3D), buildings (swissBUILDINGS3D),
   bridges and other structures (swissTLM3D), optional trees.
 - **Terrain horizon up to 25 km.** For the chosen point the terrain is sampled in 180 directions, giving the
   skyline and the *effective* sunrise and sunset behind the mountains, independent of what the 3D view has loaded.
