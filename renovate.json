@@ -1,3 +1,13 @@
 {
-  "extends": ["github>xenofex7/renovate-config"]
+  "extends": ["github>xenofex7/renovate-config"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "CesiumJS loaded from jsDelivr in index.html",
+      "managerFilePatterns": ["/^index\\.html$/"],
+      "matchStrings": ["cdn\\.jsdelivr\\.net/npm/(?<depName>cesium)@(?<currentValue>\\d+\\.\\d+\\.\\d+)/"],
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    }
+  ]
 }
