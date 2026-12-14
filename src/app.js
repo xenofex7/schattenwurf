@@ -195,17 +195,21 @@ function blockedByObjects(sp, h) {
   const dir = C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(enu, loc, new C.Cartesian3()), new C.Cartesian3());
   try {
     const hit = scene.pickFromRay(new C.Ray(o, dir), [marker], 0.2);
-    return C.defined(hit) && C.defined(hit.object); // terrain is handled by the horizon profile
-  } catch (err) { return false; }
+    if (!C.defined(hit) || !C.defined(hit.object)) return null;
+    const url = hit.object.tileset?.resource?.url ?? '';
+    const kind = url.includes('vegetation') ? 'Baum' : url.includes('swissbuildings3d') ? 'Gebäude' : 'Bauwerk';
+    return { kind, dist: Math.round(C.Cartesian3.distance(o, hit.position)) };
+  } catch (err) { return null; }
 }
 
-/** 'night' | 'terrain' | 'objects' | 'sun' */
+/** { s: 'night' | 'terrain' | 'objects' | 'sun', by?: { kind, dist } } */
 function sunState(sp, h) {
   if (st.horizon) {
-    if (sp.el <= -1) return 'night';
-    if (sp.el <= horizonAt(st.horizon, sp.az)) return 'terrain';
-  } else if (sp.el <= 0) return 'night';
-  return blockedByObjects(sp, h) ? 'objects' : 'sun';
+    if (sp.el <= -1) return { s: 'night' };
+    if (sp.el <= horizonAt(st.horizon, sp.az)) return { s: 'terrain' };
+  } else if (sp.el <= 0) return { s: 'night' };
+  const by = blockedByObjects(sp, h);
+  return by ? { s: 'objects', by } : { s: 'sun' };
 }
 
 let hereTok = 0;
@@ -216,7 +220,7 @@ async function checkHere() {
   if (sp.el <= -1) { setHere('night'); return; }
   const h = await pointHeight();
   if (tok !== hereTok) return;
-  setHere(sunState(sp, h));
+  setHere(sunState(sp, h).s);
 }
 let hereState = null;
 function setHere(s) {
@@ -302,6 +306,24 @@ function drawProfile() {
   $('bar').innerHTML = html + `<span class="now" style="left:${st.t / 14.4}%"></span>`;
 }
 
+const STATE_TEXT = { sun: 'direkte Sonne', terrain: 'Schatten durch Berge', night: 'Sonne unter dem Horizont' };
+function showBarTip(e) {
+  const r = $('bar').getBoundingClientRect(), tip = $('barTip');
+  const x = Math.min(Math.max(e.clientX - r.left, 0), r.width);
+  const m = Math.min(1435, Math.round(x / r.width * 1440));
+  let text = hm(m);
+  if (st.profile) {
+    const p = st.profile.find(q => m >= q.m && m < q.m + PROFILE_STEP) ?? { s: 'night' };
+    text += ' · ' + (p.by ? `Schatten: ${p.by.kind}, ${p.by.dist} m entfernt` : STATE_TEXT[p.s]);
+  }
+  tip.textContent = text;
+  tip.hidden = false;
+  tip.style.left = Math.min(Math.max(x, tip.offsetWidth / 2), r.width - tip.offsetWidth / 2) + 'px';
+}
+$('bar').addEventListener('pointermove', showBarTip);
+$('bar').addEventListener('pointerdown', showBarTip);
+$('bar').addEventListener('pointerleave', () => { $('barTip').hidden = true; });
+
 let calcTok = 0;
 async function calcProfile() {
   if (!viewer) return;
@@ -321,7 +343,7 @@ async function calcProfile() {
       if (tok !== calcTok) return done();
       for (let k = 0; k < 4 && i < list.length; k++, i++) {
         const m = list[i];
-        out.push({ m, s: sunState(sunPos(toUtc(st.y, st.mo, st.d, m + PROFILE_STEP / 2), st.lat, st.lon), h) });
+        out.push({ m, ...sunState(sunPos(toUtc(st.y, st.mo, st.d, m + PROFILE_STEP / 2), st.lat, st.lon), h) });
       }
       btn.textContent = `Berechne … ${Math.round(i / list.length * 100)} %`;
       i < list.length ? requestAnimationFrame(step) : done();

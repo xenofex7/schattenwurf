@@ -94,6 +94,9 @@ input[type=date], select { font: inherit; font-size: 16px; min-height: 44px; pad
 .bar .sh { background: var(--shade) }
 .bar .mt { background: var(--terrain) }
 .bar .now { width: 2px; background: var(--ink); z-index: 2 }
+.barwrap { position: relative }
+.barwrap .bar { cursor: crosshair; touch-action: pan-y }
+.tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: var(--ink); color: var(--panel); font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 5 }
 .leg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); align-items: center }
 .leg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
 
