@@ -266,6 +266,7 @@ function update() {
   $('tl').textContent = hm(st.t);
   $('t').value = st.t;
   $('d').value = `${st.y}-${pad(st.mo)}-${pad(st.d)}`;
+  $('dTxt').textContent = `${pad(st.d)}.${pad(st.mo)}.${st.y}`;
   for (const b of document.querySelectorAll('#presets [data-md]')) b.setAttribute('aria-pressed', b.dataset.md === `${pad(st.mo)}-${pad(st.d)}`);
   $('sRise').textContent = dt.rise == null ? '–' : hm(dt.rise);
   $('sSet').textContent = dt.set == null ? '–' : hm(dt.set);
@@ -390,6 +391,7 @@ $('presets').addEventListener('click', e => {
   const md = e.target.dataset && e.target.dataset.md; if (!md) return;
   const [m, d] = md.split('-').map(Number); Object.assign(st, { mo: m, d, profile: null }); update(); drawProfile(); saveUrl();
 });
+$('dBtn').addEventListener('click', () => $('d').showPicker());
 $('d').addEventListener('change', e => {
   const v = e.target.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
   const [y, m, d] = v.split('-').map(Number); Object.assign(st, { y, mo: m, d, profile: null }); update(); drawProfile(); saveUrl();
