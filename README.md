@@ -1,3 +1,5 @@
+<img src="favicon.svg" alt="" width="72">
+
 # Schattenwurf
 
 **Sun or shade? Sun position, terrain horizon and building shadows for any point in Switzerland, in 3D.**
@@ -67,6 +69,7 @@ npm test
 
 ```
 index.html          markup
+favicon.svg         favicon and logo
 css/style.css       styles (light and dark)
 src/sun.js          sun position, sunrise/sunset, Swiss time zone
 src/horizon.js      terrain horizon profile and sun window
