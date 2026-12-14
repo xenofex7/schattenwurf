@@ -1,0 +1,408 @@
+// Schattenwurf – UI, Cesium scene and shadow checks.
+import { rad, deg, pad, hm, compass, toUtc, sunPos, dayTimes } from './sun.js';
+import { computeHorizon, horizonAt, sunWindow } from './horizon.js';
+import { diagramSvg } from './diagram.js';
+
+const $ = id => document.getElementById(id);
+const C = window.Cesium;
+
+const TILES = 'https://3d.geo.admin.ch';
+const URLS = {
+  terrain: `${TILES}/ch.swisstopo.terrain.3d/v1/`,
+  // first entry is the current release (same URL map.geo.admin.ch uses); the dated ones are fallbacks
+  buildings: ['', '20260520/', '20251121/'].map(t => `${TILES}/ch.swisstopo.swissbuildings3d.3d/v1/${t}tileset.json`),
+  tlm: `${TILES}/ch.swisstopo.swisstlm3d.3d/v1/tileset.json`,
+  trees: `${TILES}/ch.swisstopo.vegetation.3d/v1/tileset.json`,
+  search: 'https://api3.geo.admin.ch/rest/services/api/SearchServer',
+  wmts: l => `https://wmts.geo.admin.ch/1.0.0/${l}/default/current/3857/{z}/{x}/{y}.jpeg`
+};
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const EYE = 1.5;           // observer height above ground or roof, metres
+const PROFILE_STEP = 10;   // minutes between checks in the day profile
+const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
+const msg = t => { $('msg').textContent = t || ''; };
+
+/* ---------- state ---------- */
+const now = new Date();
+const st = {
+  lat: 46.94650, lon: 7.44400, h: null, ground: null, label: 'Bundesplatz, Bern',
+  y: now.getFullYear(), mo: now.getMonth() + 1, d: now.getDate(), t: 720,
+  profile: null, horizon: null
+};
+try {
+  const p = new URLSearchParams(location.search);
+  if (p.get('lat') && p.get('lon')) { st.lat = +p.get('lat'); st.lon = +p.get('lon'); st.label = p.get('q') || 'Gewählter Punkt'; }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(p.get('d') || '')) { const [a, b, c] = p.get('d').split('-').map(Number); st.y = a; st.mo = b; st.d = c; }
+  if (/^\d{1,2}:\d{2}$/.test(p.get('t') || '')) { const [a, b] = p.get('t').split(':').map(Number); st.t = Math.min(1435, a * 60 + b); }
+} catch (e) { /* ignore malformed links */ }
+
+/* ---------- viewer ---------- */
+let viewer, scene, terrain, marker, trees = null;
+const ready = {};
+if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
+else {
+  try {
+    viewer = new C.Viewer('map', {
+      baseLayer: false, animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
+      homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: true,
+      infoBox: false, selectionIndicator: false, shadows: true, terrainShadows: C.ShadowMode.ENABLED
+    });
+  } catch (e) { msg('3D-Ansicht nicht möglich: Der Browser unterstützt kein WebGL.'); }
+}
+if (viewer) {
+  scene = viewer.scene;
+  viewer.clock.shouldAnimate = false;
+  scene.globe.enableLighting = true;
+  scene.globe.depthTestAgainstTerrain = true;
+  scene.globe.baseColor = C.Color.fromCssColorString('#d6d0c2');
+  viewer.camera.setView({
+    destination: C.Cartesian3.fromDegrees(st.lon, st.lat - 0.03, 4500),
+    orientation: { heading: 0, pitch: rad(-40), roll: 0 }
+  });
+  const sm = viewer.shadowMap;
+  sm.softShadows = true; sm.size = 4096; sm.darkness = 0.38; sm.maximumDistance = 4000;
+  setBase($('base').value);
+
+  ready.terrain = C.CesiumTerrainProvider.fromUrl(URLS.terrain)
+    .then(tp => { terrain = tp; viewer.terrainProvider = tp; return tp; })
+    .catch(() => { msg('Geländemodell nicht erreichbar.'); });
+  ready.tiles = (async () => {
+    for (const u of URLS.buildings) {
+      try {
+        const ts = await C.Cesium3DTileset.fromUrl(u, { maximumScreenSpaceError: 8 });
+        ts.shadows = C.ShadowMode.ENABLED;
+        return scene.primitives.add(ts);
+      } catch (e) { /* try the next release */ }
+    }
+    msg('3D-Gebäude nicht erreichbar.');
+  })();
+  C.Cesium3DTileset.fromUrl(URLS.tlm, { maximumScreenSpaceError: 8 })
+    .then(ts => { ts.shadows = C.ShadowMode.ENABLED; scene.primitives.add(ts); }).catch(() => {});
+  Promise.all([ready.terrain, ready.tiles]).then(() => { if ($('msg').textContent.startsWith('3D-Daten')) msg(''); });
+
+  marker = viewer.entities.add({
+    position: C.Cartesian3.fromDegrees(st.lon, st.lat),
+    point: {
+      pixelSize: 14, color: C.Color.fromCssColorString('#1f3a2c'), outlineColor: C.Color.WHITE, outlineWidth: 3,
+      heightReference: C.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY
+    }
+  });
+
+  const handler = new C.ScreenSpaceEventHandler(scene.canvas);
+  handler.setInputAction(ev => {
+    if (!scene.pickPositionSupported) return;
+    const p = scene.pickPosition(ev.position);
+    if (!C.defined(p)) return;
+    const c = C.Cartographic.fromCartesian(p);
+    setPoint(deg(c.longitude), deg(c.latitude), 'Gewählter Punkt', c.height, false);
+  }, C.ScreenSpaceEventType.LEFT_CLICK);
+}
+
+function setBase(v) {
+  if (!viewer) return;
+  const [layer, max] = v.split('|');
+  viewer.imageryLayers.removeAll();
+  viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
+    url: URLS.wmts(layer), tilingScheme: new C.WebMercatorTilingScheme(), maximumLevel: +max,
+    rectangle: C.Rectangle.fromDegrees(5.7, 45.6, 10.7, 48.0), credit: new C.Credit('© swisstopo')
+  }));
+}
+
+async function setPoint(lon, lat, label, h, fly) {
+  stopPlay();
+  Object.assign(st, { lon, lat, label, h: h ?? null, ground: null, profile: null, horizon: null });
+  if (marker) marker.position = C.Cartesian3.fromDegrees(lon, lat, h ?? 0);
+  update(); drawProfile(); saveUrl();
+  if (!viewer) return;
+  if (!fly) { refreshHorizon(); return; }
+  let gh = 500;
+  try { const g = await groundHeight(); if (Number.isFinite(g)) gh = g; } catch (e) { /* keep default */ }
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(lon, lat, gh), 60), {
+    offset: new C.HeadingPitchRange(0, rad(-35), 480), duration: still ? 0 : 1.8,
+    complete: () => setTimeout(refreshHorizon, 1500)
+  });
+}
+
+/* ---------- heights ---------- */
+async function groundHeight() {
+  if (st.ground != null) return st.ground;
+  const tp = await ready.terrain;
+  if (!tp) return NaN;
+  const [c] = await C.sampleTerrain(tp, 17, [C.Cartographic.fromDegrees(st.lon, st.lat)]);
+  st.ground = Number.isFinite(c.height) ? c.height : NaN;
+  return st.ground;
+}
+
+/** Height of the measuring point: top of a building if the point is on one, otherwise the ground. */
+async function pointHeight() {
+  if (st.h != null) return st.h;
+  try {
+    await ready.tiles;
+    if (scene.sampleHeightSupported) {
+      const [c] = await scene.sampleHeightMostDetailed([C.Cartographic.fromDegrees(st.lon, st.lat)], [marker]);
+      if (c && Number.isFinite(c.height)) { st.h = c.height; return st.h; }
+    }
+  } catch (e) { /* fall back to terrain */ }
+  try { st.h = await groundHeight(); } catch (e) { st.h = NaN; }
+  if (!Number.isFinite(st.h)) st.h = 0;
+  return st.h;
+}
+
+/* ---------- shadow checks ---------- */
+/** Does a building, bridge or tree block the sun ray from the point? Uses the 3D tiles currently loaded. */
+function blockedByObjects(sp, h) {
+  const o = C.Cartesian3.fromDegrees(st.lon, st.lat, h + EYE);
+  const enu = C.Transforms.eastNorthUpToFixedFrame(o);
+  const a = rad(sp.az), e = rad(sp.el);
+  const loc = new C.Cartesian3(Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e));
+  const dir = C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(enu, loc, new C.Cartesian3()), new C.Cartesian3());
+  try {
+    const hit = scene.pickFromRay(new C.Ray(o, dir), [marker], 0.2);
+    return C.defined(hit) && C.defined(hit.object); // terrain is handled by the horizon profile
+  } catch (err) { return false; }
+}
+
+/** 'night' | 'terrain' | 'objects' | 'sun' */
+function sunState(sp, h) {
+  if (st.horizon) {
+    if (sp.el <= -1) return 'night';
+    if (sp.el <= horizonAt(st.horizon, sp.az)) return 'terrain';
+  } else if (sp.el <= 0) return 'night';
+  return blockedByObjects(sp, h) ? 'objects' : 'sun';
+}
+
+let hereTok = 0;
+async function checkHere() {
+  if (!viewer) return;
+  const tok = ++hereTok;
+  const sp = sunPos(toUtc(st.y, st.mo, st.d, st.t), st.lat, st.lon);
+  if (sp.el <= -1) { setHere('night'); return; }
+  const h = await pointHeight();
+  if (tok !== hereTok) return;
+  setHere(sunState(sp, h));
+}
+let hereState = null;
+function setHere(s) {
+  hereState = s;
+  $('hDot').className = 'dot' + (s === 'sun' ? ' on' : '');
+  $('hTxt').textContent = { night: 'Nacht', terrain: 'Bergschatten', objects: 'Schatten', sun: 'Sonne' }[s] || '–';
+  drawDiagram();
+}
+
+/* ---------- horizon ---------- */
+let horTok = 0;
+async function refreshHorizon() {
+  if (!viewer) return;
+  const tok = ++horTok;
+  const tp = await ready.terrain;
+  if (!tp) return;
+  msg('Horizont wird berechnet …');
+  try {
+    const h = await pointHeight();
+    const ground = await groundHeight();
+    if (tok !== horTok) return;
+    const prof = await computeHorizon(C, tp, st.lat, st.lon, h + EYE, {
+      onProgress: f => { if (tok === horTok) msg(`Horizont wird berechnet … ${Math.round(f * 100)} %`); }
+    });
+    if (tok !== horTok) return;
+    st.horizon = prof;
+    const above = Number.isFinite(ground) ? h - ground : 0;
+    $('dNote').textContent = 'Die Silhouette zeigt die Berge rund um den Messpunkt (Gelände bis 25 km). '
+      + (above > 2 ? `Der Messpunkt liegt auf einem Gebäude, etwa ${Math.round(above)} m über Boden. ` : 'Der Messpunkt liegt am Boden. ')
+      + 'Gelbe Linie: Sonnenbahn am gewählten Tag mit Stundenmarken, gestrichelt: 21. Juni und 21. Dezember.';
+    msg('');
+    update();
+  } catch (e) {
+    if (tok === horTok) msg('Horizont konnte nicht berechnet werden.');
+  }
+}
+
+/* ---------- UI update ---------- */
+function update() {
+  const utc = toUtc(st.y, st.mo, st.d, st.t);
+  const sp = sunPos(utc, st.lat, st.lon);
+  const dt = dayTimes(st.y, st.mo, st.d, st.lat, st.lon);
+  $('tl').textContent = hm(st.t);
+  $('t').value = st.t;
+  $('d').value = `${st.y}-${pad(st.mo)}-${pad(st.d)}`;
+  for (const b of document.querySelectorAll('#presets .chip')) b.setAttribute('aria-pressed', b.dataset.md === `${pad(st.mo)}-${pad(st.d)}`);
+  $('sRise').textContent = dt.rise == null ? '–' : hm(dt.rise);
+  $('sSet').textContent = dt.set == null ? '–' : hm(dt.set);
+  $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
+  $('sEl').textContent = `${sp.el.toFixed(1)}°`;
+  $('sLen').textContent = dur(dt.len);
+  if (st.horizon) {
+    const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon);
+    $('sMt').textContent = w.first == null ? 'keine Sonne' : `${hm(w.first)}–${hm(w.last)}`;
+    $('sMt').title = w.first == null ? '' : `${dur(w.minutes)} Sonne über dem Geländehorizont`;
+  } else $('sMt').textContent = '…';
+  const r = dt.rise == null ? 50 : dt.rise / 14.4, s = dt.set == null ? 50 : dt.set / 14.4;
+  $('t').style.setProperty('--trk', `linear-gradient(90deg,var(--night) ${r}%,var(--sun) ${r}%,var(--sun) ${s}%,var(--night) ${s}%)`);
+  $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
+  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); requestAnimationFrame(checkHere); }
+  const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
+  drawDiagram();
+}
+
+function drawDiagram() {
+  const sun = sunPos(toUtc(st.y, st.mo, st.d, st.t), st.lat, st.lon);
+  $('diagram').innerHTML = diagramSvg({
+    profile: st.horizon, date: { y: st.y, mo: st.mo, d: st.d }, lat: st.lat, lon: st.lon, sun, sunNow: hereState === 'sun'
+  });
+}
+
+const NOTE = $('pNote').textContent;
+function drawProfile() {
+  if (!st.profile) $('pNote').textContent = NOTE;
+  const dt = dayTimes(st.y, st.mo, st.d, st.lat, st.lon);
+  const cls = { sun: 'sun', terrain: 'mt', objects: 'sh' };
+  let html = '';
+  if (st.profile) {
+    for (const p of st.profile) if (cls[p.s]) html += `<span class="${cls[p.s]}" style="left:${p.m / 14.4}%;width:${PROFILE_STEP / 14.4 + 0.02}%"></span>`;
+  } else if (dt.rise != null) {
+    html += `<span style="left:${dt.rise / 14.4}%;width:${(dt.set - dt.rise) / 14.4}%;background:color-mix(in srgb,var(--sun) 35%,transparent)"></span>`;
+  }
+  $('bar').innerHTML = html + `<span class="now" style="left:${st.t / 14.4}%"></span>`;
+}
+
+let calcTok = 0;
+async function calcProfile() {
+  if (!viewer) return;
+  stopPlay();
+  const tok = ++calcTok, btn = $('calc');
+  const dt = dayTimes(st.y, st.mo, st.d, st.lat, st.lon);
+  if (dt.rise == null) { $('pNote').textContent = 'An diesem Tag geht die Sonne nicht auf.'; return; }
+  btn.disabled = true;
+  if (!st.horizon) await refreshHorizon();
+  const h = await pointHeight();
+  const list = [];
+  for (let m = Math.floor(dt.rise / PROFILE_STEP) * PROFILE_STEP; m < dt.set; m += PROFILE_STEP) list.push(m);
+  const out = [];
+  let i = 0;
+  await new Promise(done => {
+    const step = () => {
+      if (tok !== calcTok) return done();
+      for (let k = 0; k < 4 && i < list.length; k++, i++) {
+        const m = list[i];
+        out.push({ m, s: sunState(sunPos(toUtc(st.y, st.mo, st.d, m + PROFILE_STEP / 2), st.lat, st.lon), h) });
+      }
+      btn.textContent = `Berechne … ${Math.round(i / list.length * 100)} %`;
+      i < list.length ? requestAnimationFrame(step) : done();
+    };
+    step();
+  });
+  btn.disabled = false; btn.textContent = 'Tagesverlauf berechnen';
+  if (tok !== calcTok) return;
+  st.profile = out; drawProfile();
+  const sunMin = out.filter(p => p.s === 'sun').length * PROFILE_STEP;
+  const mtMin = out.filter(p => p.s === 'terrain').length * PROFILE_STEP;
+  const first = out.find(p => p.s === 'sun'), last = [...out].reverse().find(p => p.s === 'sun');
+  $('pNote').textContent = sunMin
+    ? `Rund ${dur(sunMin)} direkte Sonne, erste Sonne ca. ${hm(first.m)}, letzte ca. ${hm(last.m + PROFILE_STEP)}.`
+      + (mtMin ? ` Berge verdecken die Sonne während ${dur(mtMin)}.` : '') + ` Näherung in ${PROFILE_STEP}-Minuten-Schritten.`
+    : 'Kein direktes Sonnenlicht an diesem Tag.' + (mtMin ? ' Die Sonne bleibt hinter den Bergen.' : '');
+}
+
+/* ---------- play ---------- */
+let timer = null;
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶ Abspielen'; } }
+$('play').addEventListener('click', () => {
+  if (timer) return stopPlay();
+  const dt = dayTimes(st.y, st.mo, st.d, st.lat, st.lon);
+  const a = dt.rise == null ? 0 : Math.floor(dt.rise / 5) * 5, b = dt.set == null ? 1435 : Math.ceil(dt.set / 5) * 5;
+  if (st.t < a || st.t >= b) st.t = a;
+  $('play').textContent = '❚❚ Pause';
+  timer = setInterval(() => { st.t += 5; if (st.t > b) st.t = a; update(); }, 110);
+});
+
+/* ---------- inputs ---------- */
+let urlT;
+function saveUrl() {
+  clearTimeout(urlT);
+  urlT = setTimeout(() => {
+    try {
+      const p = new URLSearchParams({ lat: st.lat.toFixed(6), lon: st.lon.toFixed(6), q: st.label, d: `${st.y}-${pad(st.mo)}-${pad(st.d)}`, t: hm(st.t) });
+      history.replaceState(null, '', '?' + p);
+    } catch (e) { /* ignore */ }
+  }, 300);
+}
+$('t').addEventListener('input', e => { stopPlay(); st.t = +e.target.value; update(); saveUrl(); });
+$('presets').addEventListener('click', e => {
+  const md = e.target.dataset && e.target.dataset.md; if (!md) return;
+  const [m, d] = md.split('-').map(Number); Object.assign(st, { mo: m, d, profile: null }); update(); drawProfile(); saveUrl();
+});
+$('d').addEventListener('change', e => {
+  const v = e.target.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+  const [y, m, d] = v.split('-').map(Number); Object.assign(st, { y, mo: m, d, profile: null }); update(); drawProfile(); saveUrl();
+});
+$('base').addEventListener('change', e => setBase(e.target.value));
+$('calc').addEventListener('click', calcProfile);
+$('trees').addEventListener('click', async e => {
+  const btn = e.currentTarget, on = btn.getAttribute('aria-pressed') !== 'true';
+  btn.setAttribute('aria-pressed', on);
+  if (!viewer) return;
+  if (!trees && on) {
+    try { trees = scene.primitives.add(await C.Cesium3DTileset.fromUrl(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
+    catch (err) { msg('Vegetationsdaten nicht erreichbar.'); }
+  }
+  if (trees) trees.show = on;
+  st.profile = null; drawProfile(); checkHere();
+});
+$('share').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(location.href); b.textContent = 'Kopiert'; } catch (err) { b.textContent = 'Kopieren nicht möglich'; }
+  setTimeout(() => { b.textContent = 'Link kopieren'; }, 1800);
+});
+
+/* ---------- address search (swisstopo SearchServer) ---------- */
+const q = $('q'), sugg = $('sugg');
+let results = [], sel = -1, sTimer, sCtl;
+const strip = s => new DOMParser().parseFromString(String(s), 'text/html').body.textContent || '';
+function showSugg() {
+  sugg.textContent = '';
+  results.forEach((r, i) => {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'option'); li.setAttribute('aria-selected', i === sel);
+    li.textContent = r.label;
+    li.addEventListener('mousedown', ev => { ev.preventDefault(); pick(i); });
+    sugg.appendChild(li);
+  });
+  sugg.style.display = results.length ? 'block' : 'none';
+  q.setAttribute('aria-expanded', results.length > 0);
+}
+function pick(i) {
+  const r = results[i]; if (!r) return;
+  q.value = r.label; results = []; showSugg();
+  setPoint(r.lon, r.lat, r.label, null, true);
+}
+q.addEventListener('input', () => {
+  clearTimeout(sTimer);
+  const v = q.value.trim();
+  if (v.length < 3) { results = []; showSugg(); return; }
+  sTimer = setTimeout(async () => {
+    try {
+      if (sCtl) sCtl.abort(); sCtl = new AbortController();
+      const u = `${URLS.search}?type=locations&sr=4326&limit=8&lang=de&searchText=${encodeURIComponent(v)}`;
+      const j = await (await fetch(u, { signal: sCtl.signal })).json();
+      results = (j.results || []).filter(r => r.attrs && Number.isFinite(+r.attrs.lat) && Number.isFinite(+r.attrs.lon))
+        .map(r => ({ label: strip(r.attrs.label), lat: +r.attrs.lat, lon: +r.attrs.lon }));
+      sel = -1; showSugg();
+    } catch (err) { if (err.name !== 'AbortError') msg('Adresssuche nicht erreichbar.'); }
+  }, 250);
+});
+q.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && results.length) { sel = (sel + 1) % results.length; showSugg(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && results.length) { sel = (sel - 1 + results.length) % results.length; showSugg(); e.preventDefault(); }
+  else if (e.key === 'Enter') { pick(sel < 0 ? 0 : sel); e.preventDefault(); }
+  else if (e.key === 'Escape') { results = []; showSugg(); }
+});
+q.addEventListener('blur', () => setTimeout(() => { results = []; showSugg(); }, 150));
+
+/* ---------- start ---------- */
+q.value = st.label === 'Bundesplatz, Bern' ? '' : st.label;
+update(); drawProfile();
+setPoint(st.lon, st.lat, st.label, null, true);
+
+// exposed for debugging in the console
+window.schattenwurf = { st, get viewer() { return viewer; } };

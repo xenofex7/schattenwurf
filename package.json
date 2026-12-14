@@ -1,0 +1,15 @@
+{
+  "name": "schattenwurf",
+  "version": "1.0.0",
+  "description": "Sun position, terrain horizon and building shadows for any point in Switzerland, in 3D.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "npx --yes serve ."
+  },
+  "devDependencies": {
+    "suncalc": "^1.9.0"
+  }
+}

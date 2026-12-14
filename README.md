@@ -1,0 +1,90 @@
+# Schattenwurf
+
+**Sun or shade? Sun position, terrain horizon and building shadows for any point in Switzerland, in 3D.**
+
+👉 **[xenofex7.github.io/schattenwurf](https://xenofex7.github.io/schattenwurf/)**
+
+Search an address or click anywhere on the map (garden, terrace, roof) and Schattenwurf tells you when that
+spot gets direct sunlight on any day of the year: behind which mountain the sun disappears, when a neighbouring
+building casts its shadow, and how many hours of sun are left in December.
+
+It is a single static page: no backend, no build step, no tracking. All 3D data comes straight from the open
+geodata services of [swisstopo](https://www.swisstopo.admin.ch).
+
+## Features
+
+- **Real 3D scene** with live shadows (CesiumJS): terrain (swissALTI3D), buildings (swissBUILDINGS3D),
+  bridges and other structures (swissTLM3D), optional trees.
+- **Terrain horizon up to 25 km.** For the chosen point the terrain is sampled in 180 directions, giving the
+  skyline and the *effective* sunrise and sunset behind the mountains, independent of what the 3D view has loaded.
+- **Sun path diagram** with the skyline, the selected day and the solstices, hour marks hidden behind the terrain
+  shown in grey.
+- **Day profile** in 10-minute steps: direct sun, shade from mountains, shade from buildings or trees.
+- Date presets (equinoxes, solstices), time slider and day animation.
+- Shareable links: location, date and time are kept in the URL.
+- Swiss address search (swisstopo SearchServer), Swiss local time (CET/CEST).
+
+## How it works
+
+| Part | Method |
+| --- | --- |
+| Sun position | NOAA Solar Calculator algorithm (Meeus), incl. atmospheric refraction; cross-checked against [SunCalc](https://github.com/mourner/suncalc) in the tests |
+| Terrain shade | Horizon profile: 2° azimuth steps × geometrically spaced samples from 20 m to 25 km, tile level by distance, corrected for earth curvature and terrestrial refraction (k = 0.13) |
+| Building and tree shade | Ray cast from the point (1.5 m above ground or roof) towards the sun against the loaded 3D tiles |
+
+The observer sits 1.5 m above the clicked surface. If an address lies on a building, the point is placed on its
+roof; click next to the building to measure the garden instead.
+
+## Limitations
+
+- **Switzerland only**: terrain, buildings and search use swisstopo data.
+- **Approximation, not an official sun-exposure report** (Besonnungsnachweis). Results depend on the accuracy of
+  the 3D models.
+- Buildings and trees are only checked against the 3D tiles currently loaded in the view. Zoom in close to the
+  point before calculating the day profile.
+- Trees are modelled as simple shapes; real foliage lets light through and changes with the seasons.
+
+## Run locally
+
+Any static file server works, ES modules do not load from `file://`:
+
+```sh
+npx serve .
+# or
+python3 -m http.server
+```
+
+## Tests
+
+The solar and horizon math is pure JavaScript without dependencies and has unit tests (Node 20+):
+
+```sh
+npm install
+npm test
+```
+
+## Project layout
+
+```
+index.html          markup
+css/style.css       styles (light and dark)
+src/sun.js          sun position, sunrise/sunset, Swiss time zone
+src/horizon.js      terrain horizon profile and sun window
+src/diagram.js      sun path diagram (SVG)
+src/app.js          Cesium scene, UI, shadow checks
+fonts/              Instrument Sans (self-hosted, OFL)
+test/               node:test unit tests
+```
+
+GitHub Actions runs the tests and deploys the page to GitHub Pages on every push to `main`.
+
+## Data and credits
+
+- Geodata © [swisstopo](https://www.swisstopo.admin.ch): swissALTI3D, swissBUILDINGS3D, swissTLM3D, vegetation 3D,
+  national maps, SWISSIMAGE. Free geodata, used with attribution according to swisstopo's terms of use.
+- [CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache 2.0), loaded from jsDelivr.
+- [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1).
+
+## License
+
+[MIT](LICENSE) © 2026 xenofex7
