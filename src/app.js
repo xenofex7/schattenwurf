@@ -37,7 +37,8 @@ try {
 } catch (e) { /* ignore malformed links */ }
 
 /* ---------- viewer ---------- */
-let viewer, scene, terrain, marker, trees = null;
+let viewer, scene, terrain, marker, trees = null, daylight = 1;
+const SUN_INTENSITY = 2;
 const ready = {};
 if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
 else {
@@ -61,6 +62,8 @@ if (viewer) {
   });
   const sm = viewer.shadowMap;
   sm.softShadows = true; sm.size = 4096; sm.darkness = 0.38; sm.maximumDistance = 4000;
+  scene.primitives.primitiveAdded.addEventListener(paintDaylight);
+  viewer.imageryLayers.layerAdded.addEventListener(paintDaylight);
   setBase($('base').value);
 
   ready.terrain = C.CesiumTerrainProvider.fromUrl(URLS.terrain)
@@ -97,6 +100,26 @@ if (viewer) {
     const c = C.Cartographic.fromCartesian(p);
     setPoint(deg(c.longitude), deg(c.latitude), 'Gewählter Punkt', c.height, false);
   }, C.ScreenSpaceEventType.LEFT_CLICK);
+}
+
+function setDaylight(sunEl) {
+  daylight = Math.min(1, Math.max(0, (sunEl + 12) / 18));
+  paintDaylight();
+}
+
+function paintDaylight() {
+  if (!viewer) return;
+  const f = daylight;
+  for (let i = 0; i < viewer.imageryLayers.length; i++) {
+    const layer = viewer.imageryLayers.get(i);
+    layer.brightness = 0.45 + 0.55 * f;
+    layer.saturation = 0.5 + 0.5 * f;
+  }
+  scene.light.intensity = SUN_INTENSITY * (0.3 + 0.7 * f);
+  for (let i = 0; i < scene.primitives.length; i++) {
+    const p = scene.primitives.get(i);
+    if (p instanceof C.Cesium3DTileset) p.imageBasedLighting.imageBasedLightingFactor = new C.Cartesian2(0.35 + 0.65 * f, 0.35 + 0.65 * f);
+  }
 }
 
 async function setTrees(on) {
@@ -253,7 +276,7 @@ function update() {
   const r = dt.rise == null ? 50 : dt.rise / 14.4, s = dt.set == null ? 50 : dt.set / 14.4;
   $('t').style.setProperty('--trk', `linear-gradient(90deg,var(--night) ${r}%,var(--sun) ${r}%,var(--sun) ${s}%,var(--night) ${s}%)`);
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
-  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); requestAnimationFrame(checkHere); }
+  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp.el); requestAnimationFrame(checkHere); }
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
   drawDiagram();
 }
