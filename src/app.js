@@ -102,8 +102,10 @@ if (viewer) {
   }, C.ScreenSpaceEventType.LEFT_CLICK);
 }
 
-function setDaylight(sunEl) {
-  daylight = Math.min(1, Math.max(0, (sunEl + 12) / 18));
+function setDaylight(sp) {
+  const behindMountain = st.horizon != null && sp.el <= horizonAt(st.horizon, sp.az);
+  daylight = Math.min(1, Math.max(0, (sp.el + 12) / 18), behindMountain ? 0.5 : 1);
+  viewer.shadows = !behindMountain;
   paintDaylight();
 }
 
@@ -281,7 +283,7 @@ function update() {
   const r = dt.rise == null ? 50 : dt.rise / 14.4, s = dt.set == null ? 50 : dt.set / 14.4;
   $('t').style.setProperty('--trk', `linear-gradient(90deg,var(--night) ${r}%,var(--sun) ${r}%,var(--sun) ${s}%,var(--night) ${s}%)`);
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
-  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp.el); requestAnimationFrame(checkHere); }
+  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); requestAnimationFrame(checkHere); }
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
   drawDiagram();
 }
