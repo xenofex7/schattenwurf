@@ -2,6 +2,7 @@
 import { rad, deg, pad, hm, compass, toUtc, sunPos, dayTimes } from './sun.js';
 import { computeHorizon, horizonAt, sunWindow } from './horizon.js';
 import { diagramSvg } from './diagram.js';
+import { initCalendar } from './calendar.js';
 
 const $ = id => document.getElementById(id);
 const C = window.Cesium;
@@ -23,10 +24,10 @@ const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
 const msg = t => { $('msg').textContent = t || ''; };
 
 /* ---------- state ---------- */
-const now = new Date();
+const today = () => { const n = new Date(); return { y: n.getFullYear(), mo: n.getMonth() + 1, d: n.getDate() }; };
 const st = {
   lat: 46.94650, lon: 7.44400, h: null, ground: null, label: 'Bundesplatz, Bern',
-  y: now.getFullYear(), mo: now.getMonth() + 1, d: now.getDate(), t: 720,
+  ...today(), t: 720,
   profile: null, horizon: null
 };
 try {
@@ -267,9 +268,10 @@ function update() {
   const dt = dayTimes(st.y, st.mo, st.d, st.lat, st.lon);
   $('tl').textContent = hm(st.t);
   $('t').value = st.t;
-  $('d').value = `${st.y}-${pad(st.mo)}-${pad(st.d)}`;
   $('dTxt').textContent = `${pad(st.d)}.${pad(st.mo)}.${st.y}`;
   for (const b of document.querySelectorAll('#presets [data-md]')) b.setAttribute('aria-pressed', b.dataset.md === `${pad(st.mo)}-${pad(st.d)}`);
+  const td = today();
+  $('today').setAttribute('aria-pressed', st.y === td.y && st.mo === td.mo && st.d === td.d);
   $('sRise').textContent = dt.rise == null ? '–' : hm(dt.rise);
   $('sSet').textContent = dt.set == null ? '–' : hm(dt.set);
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
@@ -389,15 +391,13 @@ function saveUrl() {
   }, 300);
 }
 $('t').addEventListener('input', e => { stopPlay(); st.t = +e.target.value; update(); saveUrl(); });
+function setDate(date) { Object.assign(st, date, { profile: null }); update(); drawProfile(); saveUrl(); }
 $('presets').addEventListener('click', e => {
   const md = e.target.dataset && e.target.dataset.md; if (!md) return;
-  const [m, d] = md.split('-').map(Number); Object.assign(st, { mo: m, d, profile: null }); update(); drawProfile(); saveUrl();
+  const [m, d] = md.split('-').map(Number); setDate({ mo: m, d });
 });
-$('dBtn').addEventListener('click', () => $('d').showPicker());
-$('d').addEventListener('change', e => {
-  const v = e.target.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
-  const [y, m, d] = v.split('-').map(Number); Object.assign(st, { y, mo: m, d, profile: null }); update(); drawProfile(); saveUrl();
-});
+$('today').addEventListener('click', () => setDate(today()));
+initCalendar({ button: $('dBtn'), popup: $('cal'), months: MONTHS, selected: () => ({ y: st.y, mo: st.mo, d: st.d }), today, onPick: setDate });
 $('base').addEventListener('change', e => setBase(e.target.value));
 $('calc').addEventListener('click', calcProfile);
 $('trees').addEventListener('click', async e => {

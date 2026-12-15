@@ -40,7 +40,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .lbl { font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--muted); margin: 0 0 6px }
 .search { position: relative; flex: 1 1 340px }
 .search input { width: 100%; font: inherit; font-size: 16px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink) }
-.search input:focus-visible, button:focus-visible, input[type=date]:focus-visible, select:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px }
+.search input:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px }
 #sugg { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0/.15); display: none; max-height: 320px; overflow: auto }
 #sugg li { padding: 10px 12px; border-radius: 8px; cursor: pointer }
 #sugg li[aria-selected=true], #sugg li:hover { background: var(--bg) }
@@ -52,7 +52,17 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .datepick { position: relative; display: inline-flex }
 .datepick .btn { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums }
 .datepick svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-.datepick input { position: absolute; inset: 0; opacity: 0; pointer-events: none }
+.cal { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 4px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0/.15) }
+.cal-head { display: flex; align-items: center }
+.cal-title { flex: 1; text-align: center; font-weight: 600; white-space: nowrap }
+.cal table { border-collapse: collapse }
+.cal th { height: 32px; font-size: 13px; font-weight: 600; color: var(--muted) }
+.cal td { padding: 0 }
+.cal button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; font: inherit; font-variant-numeric: tabular-nums; border: 1.5px solid transparent; border-radius: 12px; background: none; color: var(--ink); cursor: pointer }
+.cal .cal-head button { width: 36px }
+.cal button:hover { background: var(--bg) }
+.cal button[aria-current=date] { border-color: var(--acc); font-weight: 600 }
+.cal button[aria-pressed=true] { background: var(--acc); color: var(--acc-ink) }
 .mday { display: grid; place-items: center; width: 20px; min-height: 44px; padding: 0; margin: 0 -2px; border: 0; background: none; cursor: pointer }
 .mday::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: .55 }
 .mday:hover::before { opacity: 1 }
@@ -61,7 +71,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .btn.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .btn.icon .i-check, .btn.icon.done .i-share { display: none }
 .btn.icon.done .i-check { display: block }
-input[type=date], select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink) }
+select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink) }
 .time { flex: 1 1 360px }
 .time .lbl b { color: var(--ink); font-size: 16px }
 #t { width: 100%; margin: 6px 0 0; height: 28px; appearance: none; background: transparent; cursor: pointer }

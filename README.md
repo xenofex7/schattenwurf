@@ -22,7 +22,7 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
 - **Sun path diagram** with the skyline, the selected day and the solstices, hour marks hidden behind the terrain
   shown in grey.
 - **Day profile** in 10-minute steps: direct sun, shade from mountains, shade from buildings or trees.
-- Date presets (equinoxes, solstices), time slider and day animation.
+- Date presets (today, equinoxes, solstices), calendar, time slider and day animation.
 - Shareable links: location, date and time are kept in the URL.
 - Swiss address search (swisstopo SearchServer), Swiss local time (CET/CEST).
 
@@ -74,6 +74,7 @@ css/style.css       styles (light and dark)
 src/sun.js          sun position, sunrise/sunset, Swiss time zone
 src/horizon.js      terrain horizon profile and sun window
 src/diagram.js      sun path diagram (SVG)
+src/calendar.js     date picker
 src/app.js          Cesium scene, UI, shadow checks
 fonts/              Instrument Sans (self-hosted, OFL)
 test/               node:test unit tests

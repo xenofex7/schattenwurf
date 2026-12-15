@@ -58,12 +58,25 @@
         <button class="mday" data-md="11-21" aria-label="21. November" title="21. November"></button>
         <button class="chip" data-md="12-21">21. Dez.</button>
         <span class="datepick">
-          <button class="btn" id="dBtn" type="button" aria-label="Beliebiges Datum wählen">
+          <button class="btn" id="dBtn" type="button" aria-label="Beliebiges Datum wählen" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal">
             <span id="dTxt"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
           </button>
-          <input type="date" id="d" tabindex="-1" aria-hidden="true">
+          <div class="cal" id="cal" role="dialog" aria-label="Datum wählen" hidden>
+            <div class="cal-head">
+              <button type="button" data-months="-12" aria-label="Voriges Jahr" title="Voriges Jahr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg></button>
+              <button type="button" data-months="-1" aria-label="Voriger Monat" title="Voriger Monat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="cal-title" aria-live="polite"></span>
+              <button type="button" data-months="1" aria-label="Nächster Monat" title="Nächster Monat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+              <button type="button" data-months="12" aria-label="Nächstes Jahr" title="Nächstes Jahr"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg></button>
+            </div>
+            <table>
+              <thead><tr><th scope="col" abbr="Montag">Mo</th><th scope="col" abbr="Dienstag">Di</th><th scope="col" abbr="Mittwoch">Mi</th><th scope="col" abbr="Donnerstag">Do</th><th scope="col" abbr="Freitag">Fr</th><th scope="col" abbr="Samstag">Sa</th><th scope="col" abbr="Sonntag">So</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </span>
+        <button class="chip" id="today" type="button">Heute</button>
       </div>
     </div>
     <div class="time">
