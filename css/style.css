@@ -81,6 +81,7 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 .pins span.far { top: 0 }
 .pins .before { left: 0; width: var(--at); text-align: right }
 .pins .after { right: 0; width: calc(100% - var(--at)) }
+.pins .mid { transform: translateX(-50%) }
 .pins b { color: var(--ink); font-variant-numeric: tabular-nums }
 #t { position: relative; width: 100%; margin: 0; height: 28px; appearance: none; background: transparent; cursor: pointer }
 #t::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--trk, var(--night)) }

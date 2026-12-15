@@ -271,9 +271,11 @@ const pin = (m, text, side, far = '') => `<i class="${far}" style="left:${trackP
 function drawPins({ rise, set }, spans) {
   if (rise == null) { $('pins').textContent = ''; return; }
   const first = spans.length ? spans[0][0] : null, last = spans.length ? spans.at(-1)[1] : rise;
+  const minutes = spans.reduce((sum, [a, b]) => sum + b - a, 0);
   $('pins').innerHTML = pin(rise, 'Aufgang', 'before') + pin(set, 'Nacht', 'after')
     + (first != null && first - rise >= PIN_MIN_GAP ? pin(first, 'Sonne', 'before', 'far') : '')
-    + (set - last >= PIN_MIN_GAP ? pin(last, 'Bergschatten', 'after', 'far') : '');
+    + (set - last >= PIN_MIN_GAP ? pin(last, 'Bergschatten', 'after', 'far') : '')
+    + (st.horizon && minutes ? `<span class="mid" style="left:${trackPos((first + last) / 2)}"><b>${dur(minutes)}</b></span>` : '');
 }
 function update() {
   const utc = toUtc(st.y, st.mo, st.d, st.t);
