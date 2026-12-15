@@ -1,5 +1,5 @@
 // Schattenwurf – UI, Cesium scene and shadow checks.
-import { rad, deg, pad, hm, compass, toUtc, sunPos, dayTimes } from './sun.js';
+import { rad, deg, pad, hm, compass, toUtc, sunPos, sunPath, dayTimes } from './sun.js';
 import { computeHorizon, horizonAt, sunWindow } from './horizon.js';
 import { KINDS, addShade, emptyShade, shadeAt, shadeCells } from './shade.js';
 import { diagramSvg } from './diagram.js';
@@ -51,7 +51,7 @@ try {
 } catch (e) { /* ignore malformed links */ }
 
 /* ---------- viewer ---------- */
-let viewer, scene, terrain, marker, trees = null, daylight = 1;
+let viewer, scene, terrain, marker, rose, trees = null, daylight = 1;
 const SUN_INTENSITY = 2;
 const ready = {};
 if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
@@ -106,7 +106,7 @@ if (viewer) {
     }
   });
 
-  initCompass($('compass'), viewer);
+  rose = initCompass($('compass'), viewer);
 
   const handler = new C.ScreenSpaceEventHandler(scene.canvas);
   handler.setInputAction(ev => {
@@ -458,7 +458,7 @@ function update() {
   drawPins(dt, sunSpans, sunText);
   $('t').style.setProperty('--trk', [...layers, 'var(--night)'].join(','));
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
-  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); requestAnimationFrame(checkHere); }
+  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); rose.setSun(sunPath(st.y, st.mo, st.d, st.lat, st.lon, 5), sp); requestAnimationFrame(checkHere); }
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
   drawDiagram();
   drawYear();
