@@ -7,12 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.3] - 2026-12-15
+## [1.0.4] - 2026-12-15
 
 ### Added
-- The time slider now marks the hours when the sun is hidden behind the mountains, so you can see at a glance when your spot is in shade
-- New built-in calendar for picking a date
-- New "Today" button that takes you straight back to the current date
+- Your own date picker plus a "Today" button, so you can switch to any date and get back to today in one click
+- Mountain shade now shows on the time slider, so you can see when the terrain blocks the sun
+- Sunrise, first sun, mountain shade and nightfall times appear directly above the time slider
 
 ## [1.0.2] - 2026-12-14
 
