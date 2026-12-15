@@ -22,7 +22,7 @@
     <div class="search">
       <p class="lbl"><label for="q">Adresse oder Ort</label></p>
       <input id="q" type="search" autocomplete="off" placeholder="z.B. Bundesplatz 3, Bern" role="combobox" aria-expanded="false" aria-controls="sugg">
-      <ul id="sugg" role="listbox"></ul>
+      <ul class="sugg" id="sugg" role="listbox"></ul>
     </div>
     <div>
       <p class="lbl"><label for="base">Kartengrund</label></p>
@@ -107,8 +107,14 @@
   <div id="map"><div class="hint">Klick in die Karte setzt den Messpunkt (Garten, Terrasse, Dach)</div><div id="msg">3D-Daten werden geladen …</div></div>
 </div>
 
-<section class="prof" aria-label="Tagesverlauf">
+<section class="prof" aria-label="Auswertung">
   <div class="in">
+    <div class="tabs" role="tablist" aria-label="Zeitraum">
+      <button class="chip" role="tab" id="tabDay" data-view="day" aria-controls="dayView" aria-selected="true">Tag</button>
+      <button class="chip" role="tab" id="tabYear" data-view="year" aria-controls="yearView" aria-selected="false" tabindex="-1">Jahr</button>
+    </div>
+  </div>
+  <div class="in" id="dayView" role="tabpanel" aria-labelledby="tabDay">
     <div class="row" style="justify-content:space-between;align-items:center">
       <h2 id="pTitle">Besonnung am Messpunkt</h2>
       <button class="btn pri" id="calc">Tagesverlauf berechnen</button>
@@ -129,6 +135,38 @@
     <h3>Sonnenbahn und Horizont</h3>
     <div id="diagram" aria-live="polite"></div>
     <p id="dNote">Die Silhouette zeigt die Berge rund um den Messpunkt. Gelbe Linie: Sonnenbahn am gewählten Tag mit Stundenmarken, gestrichelt: 21. Juni und 21. Dezember.</p>
+  </div>
+  <div class="in" id="yearView" role="tabpanel" aria-labelledby="tabYear" hidden>
+    <div class="row yhead">
+      <h2 id="yTitle"></h2>
+      <div class="search">
+        <p class="lbl"><label for="cq">Vergleichsadresse</label></p>
+        <input id="cq" type="search" autocomplete="off" placeholder="Zweite Adresse oder Ort" role="combobox" aria-expanded="false" aria-controls="csugg">
+        <ul class="sugg" id="csugg" role="listbox"></ul>
+      </div>
+    </div>
+    <dl class="stats ysum">
+      <div><dt><i class="a"></i><span id="yNameA"></span></dt><dd id="ySumA"></dd></div>
+      <div class="cmp"><dt><i class="b"></i><span id="yNameB"></span></dt><dd id="ySumB"></dd></div>
+      <div class="cmp"><dt>Differenz</dt><dd id="ySumD"></dd></div>
+    </dl>
+    <h3>Sonnenstunden pro Monat</h3>
+    <div class="ychart">
+      <div class="plot" id="yChart" aria-hidden="true"></div>
+      <div class="tip" id="yTip" hidden></div>
+    </div>
+    <h3>Sonnenstunden pro Tag und Summe</h3>
+    <div class="tblwrap" tabindex="0" role="region" aria-label="Jahrestabelle">
+      <table class="ytable">
+        <thead>
+          <tr class="cmp"><td></td><th scope="colgroup" colspan="4" id="yColA"></th><th scope="colgroup" colspan="4" id="yColB"></th><td></td></tr>
+          <tr><th scope="col">Monat</th><th scope="col">Min.</th><th scope="col">Median</th><th scope="col">Max.</th><th scope="col">Summe</th><th scope="col" class="cmp">Min.</th><th scope="col" class="cmp">Median</th><th scope="col" class="cmp">Max.</th><th scope="col" class="cmp">Summe</th><th scope="col" class="cmp">Differenz</th></tr>
+        </thead>
+        <tbody id="yRows"></tbody>
+        <tfoot id="yFoot"></tfoot>
+      </table>
+    </div>
+    <p>Zeit, in der die Sonne über den Bergen steht, bei klarem Himmel. Min., Median und Max. gelten pro Tag in Stunden und Minuten. Schatten von Gebäuden und Bäumen sowie Wolken sind nicht eingerechnet. Beide Adressen werden auf gleicher Höhe über Boden verglichen.</p>
   </div>
 </section>
 

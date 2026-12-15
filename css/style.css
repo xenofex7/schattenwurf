@@ -22,6 +22,8 @@
   --shade: light-dark(#8d958c, #4a524c);
   --night: light-dark(#d6d0c2, #262c28);
   --terrain: light-dark(#a9b3a2, #3b463e);
+  --place-a: light-dark(#e0a11f, #c98f14);
+  --place-b: light-dark(#147a52, #2a9167);
 }
 * { box-sizing: border-box; min-width: 0 }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Instrument Sans", system-ui, sans-serif; overflow-x: clip }
@@ -41,12 +43,12 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .search { position: relative; flex: 1 1 340px }
 .search input { width: 100%; font: inherit; font-size: 16px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink) }
 .search input:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px }
-#sugg { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0/.15); display: none; max-height: 320px; overflow: auto }
-#sugg li { padding: 10px 12px; border-radius: 8px; cursor: pointer }
-#sugg li[aria-selected=true], #sugg li:hover { background: var(--bg) }
+.sugg { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0/.15); display: none; max-height: 320px; overflow: auto }
+.sugg li { padding: 10px 12px; border-radius: 8px; cursor: pointer }
+.sugg li[aria-selected=true], .sugg li:hover { background: var(--bg) }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 .chip, .btn { font: inherit; font-size: 16px; min-height: 44px; padding: 8px 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap }
-.chip[aria-pressed=true], .btn.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink) }
+.chip[aria-pressed=true], .chip[aria-selected=true], .btn.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink) }
 .btn.pri { font-weight: 600 }
 .btn:disabled { opacity: .7; cursor: progress }
 .datepick { position: relative; display: inline-flex }
@@ -107,7 +109,10 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 
 /* ---------- day profile + diagram ---------- */
 .prof { max-width: 1400px; margin: 0 auto; padding: 0 max(2vw, 12px) 32px }
-.prof .in { background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 20px 20px; padding: 16px 24px 20px; display: grid; gap: 10px }
+.prof .in { background: var(--panel); border: 1px solid var(--line); border-top: 0; padding: 16px 24px 20px; display: grid; gap: 10px }
+.prof .in:last-child, .prof .in:has(+ [hidden]:last-child) { border-radius: 0 0 20px 20px }
+.prof .in[hidden] { display: none }
+.tabs { display: flex; gap: 8px }
 .prof h2 { font-size: 20px; line-height: 1.2; margin: 0; text-wrap: balance }
 .prof h3 { font-size: 17px; margin: 14px 0 0 }
 .prof p { margin: 0; color: var(--muted); font-size: 15px; max-width: 75ch }
@@ -122,6 +127,34 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 .tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 10px; border-radius: 8px; background: var(--ink); color: var(--panel); font-size: 14px; white-space: nowrap; pointer-events: none; z-index: 5 }
 .leg { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); align-items: center }
 .leg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+
+/* ---------- year ---------- */
+.yhead { justify-content: space-between }
+.yhead h2 { flex: 1 1 260px }
+.yhead .search { flex: 0 1 420px }
+.ysum { border-top: 0; padding-top: 0 }
+.ysum i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+.ysum i.a, .col i.a { background: var(--place-a) }
+.ysum i.b, .col i.b { background: var(--place-b) }
+#yearView.solo .cmp { display: none }
+.ychart { position: relative }
+.plot { position: relative; height: 220px; margin: 8px 0 26px 36px }
+.plot .tick { position: absolute; left: 0; right: 0; text-indent: -36px; height: 0; border-top: 1px solid var(--line); font-size: 12px; line-height: 0; color: var(--muted) }
+.plot .cols { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, 1fr) }
+.col { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 2px }
+.col:hover { background: color-mix(in srgb, var(--ink) 6%, transparent) }
+.col i { width: 32%; max-width: 24px; border-radius: 4px 4px 0 0 }
+.col span { position: absolute; top: calc(100% + 6px); font-size: 12px; line-height: 16px; color: var(--muted) }
+.tblwrap { overflow-x: auto }
+.tblwrap:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px }
+.ytable { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.ytable th, .ytable td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line) }
+.ytable thead th { font-size: 13px; font-weight: 600; color: var(--muted) }
+.ytable thead [scope=colgroup] { max-width: 260px; overflow: hidden; text-overflow: ellipsis; text-align: center; color: var(--ink) }
+.ytable tr > :first-child { position: sticky; left: 0; padding-left: 0; text-align: left; background: var(--panel) }
+.ytable tbody th { font-weight: 400 }
+.ytable tfoot { font-weight: 600 }
+.ytable tfoot tr > * { border-bottom: 0 }
 
 #diagram svg { width: 100%; height: auto; display: block; font: 12px "Instrument Sans", system-ui, sans-serif }
 #diagram .grid { stroke: var(--line); stroke-width: 1 }

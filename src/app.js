@@ -3,6 +3,8 @@ import { rad, deg, pad, hm, compass, toUtc, sunPos, dayTimes } from './sun.js';
 import { computeHorizon, horizonAt, sunWindow } from './horizon.js';
 import { diagramSvg } from './diagram.js';
 import { initCalendar } from './calendar.js';
+import { initSearch } from './search.js';
+import { yearStats, yearRows, yearFoot, yearChart, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
 const C = window.Cesium;
@@ -14,7 +16,6 @@ const URLS = {
   buildings: ['', '20260520/', '20251121/'].map(t => `${TILES}/ch.swisstopo.swissbuildings3d.3d/v1/${t}tileset.json`),
   tlm: `${TILES}/ch.swisstopo.swisstlm3d.3d/v1/tileset.json`,
   trees: `${TILES}/ch.swisstopo.vegetation.3d/v1/tileset.json`,
-  search: 'https://api3.geo.admin.ch/rest/services/api/SearchServer',
   wmts: l => `https://wmts.geo.admin.ch/1.0.0/${l}/default/current/3857/{z}/{x}/{y}.jpeg`
 };
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -32,11 +33,13 @@ const today = () => { const n = new Date(); return { y: n.getFullYear(), mo: n.g
 const st = {
   lat: 46.94650, lon: 7.44400, h: null, ground: null, label: 'Bundesplatz, Bern',
   ...today(), t: 720,
-  profile: null, horizon: null
+  profile: null, horizon: null, compare: null, view: 'day'
 };
 try {
   const p = new URLSearchParams(location.search);
   if (p.get('lat') && p.get('lon')) { st.lat = +p.get('lat'); st.lon = +p.get('lon'); st.label = p.get('q') || 'Gewählter Punkt'; }
+  if (p.get('clat') && p.get('clon')) st.compare = { lat: +p.get('clat'), lon: +p.get('clon'), label: p.get('cq') || 'Vergleichspunkt', horizon: null };
+  if (p.get('view') === 'year') st.view = 'year';
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.get('d') || '')) { const [a, b, c] = p.get('d').split('-').map(Number); st.y = a; st.mo = b; st.d = c; }
   if (/^\d{1,2}:\d{2}$/.test(p.get('t') || '')) { const [a, b] = p.get('t').split(':').map(Number); st.t = Math.min(1435, a * 60 + b); }
 } catch (e) { /* ignore malformed links */ }
@@ -280,9 +283,75 @@ async function refreshHorizon() {
       + 'Gelbe Linie: Sonnenbahn am gewählten Tag mit Stundenmarken, gestrichelt: 21. Juni und 21. Dezember.';
     msg('');
     update();
+    refreshCompare();
   } catch (e) {
     if (tok === horTok) msg('Horizont konnte nicht berechnet werden.');
   }
+}
+
+/* ---------- comparison ---------- */
+let cmpTok = 0;
+function setCompare(place) {
+  st.compare = place && { ...place, horizon: null };
+  drawYear(); saveUrl(); refreshCompare();
+}
+async function refreshCompare() {
+  const tok = ++cmpTok, place = st.compare;
+  if (!place || !st.horizon) return;
+  try {
+    const above = Math.max(0, await pointHeight() - await groundHeight());
+    if (place.horizon && Math.abs(place.above - above) < 1) return;
+    const ground = await terrainHeight(place.lon, place.lat);
+    if (!Number.isFinite(ground)) throw new Error('no terrain height');
+    const horizon = await computeHorizon(C, await ready.terrain, place.lat, place.lon, ground + above + EYE);
+    if (tok !== cmpTok) return;
+    Object.assign(place, { horizon, above });
+    drawYear();
+  } catch (e) {
+    if (tok === cmpTok) msg('Vergleichsadresse konnte nicht berechnet werden.');
+  }
+}
+
+/* ---------- year view ---------- */
+let yearKey = null, years = {};
+function drawYear() {
+  if (st.view !== 'year') return;
+  const key = [st.horizon, st.lat, st.lon, st.label, st.y, st.compare, st.compare?.horizon];
+  if (yearKey && key.every((v, i) => v === yearKey[i])) return;
+  yearKey = key;
+  const stats = p => p?.horizon ? yearStats(p.horizon, st.y, p.lat, p.lon) : null;
+  const a = stats(st), b = a && stats(st.compare);
+  years = { a, b };
+  $('yearView').classList.toggle('solo', !st.compare);
+  $('yTitle').textContent = `Mögliche Sonnenstunden ${st.y}`;
+  $('yNameA').textContent = $('yColA').textContent = st.label;
+  $('yNameB').textContent = $('yColB').textContent = st.compare?.label ?? '';
+  $('ySumA').textContent = a ? formatTotal(a.year.total) : '…';
+  $('ySumB').textContent = b ? formatTotal(b.year.total) : '…';
+  $('ySumD').textContent = b ? formatDiff(a.year.total, b.year.total) : '…';
+  $('yChart').innerHTML = a ? yearChart(MONTHS, a, b) : '';
+  $('yRows').innerHTML = a ? yearRows(MONTHS, a, b) : '';
+  $('yFoot').innerHTML = a ? yearFoot(a, b) : '';
+  $('yTip').hidden = true;
+}
+function showView() {
+  for (const tab of document.querySelectorAll('[role=tab]')) {
+    const on = tab.dataset.view === st.view;
+    tab.setAttribute('aria-selected', on);
+    tab.tabIndex = on ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !on;
+  }
+  drawYear();
+}
+function showYearTip(e) {
+  const col = e.target.closest('.col'), tip = $('yTip');
+  tip.hidden = !col;
+  if (!col) return;
+  const i = +col.dataset.month, names = [st.label, st.compare?.label];
+  tip.replaceChildren(MONTHS[i], ...[years.a, years.b].flatMap((s, k) => s
+    ? [document.createElement('br'), `${names[k]}: ${formatTotal(s.months[i].total)}`] : []));
+  const box = $('yChart').parentElement.getBoundingClientRect(), r = col.getBoundingClientRect(), half = tip.offsetWidth / 2;
+  tip.style.left = `${Math.min(box.width - half, Math.max(half, r.left + r.width / 2 - box.left))}px`;
 }
 
 /* ---------- UI update ---------- */
@@ -329,6 +398,7 @@ function update() {
   if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); requestAnimationFrame(checkHere); }
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
   drawDiagram();
+  drawYear();
 }
 
 function drawDiagram() {
@@ -427,6 +497,8 @@ function saveUrl() {
   urlT = setTimeout(() => {
     try {
       const p = new URLSearchParams({ lat: st.lat.toFixed(6), lon: st.lon.toFixed(6), q: st.label, d: `${st.y}-${pad(st.mo)}-${pad(st.d)}`, t: hm(st.t) });
+      if (st.view === 'year') p.set('view', 'year');
+      if (st.compare) { p.set('clat', st.compare.lat.toFixed(6)); p.set('clon', st.compare.lon.toFixed(6)); p.set('cq', st.compare.label); }
       history.replaceState(null, '', '?' + p);
     } catch (e) { /* ignore */ }
   }, 300);
@@ -439,6 +511,17 @@ $('presets').addEventListener('click', e => {
 });
 $('today').addEventListener('click', () => setDate(today()));
 initCalendar({ button: $('dBtn'), popup: $('cal'), months: MONTHS, selected: () => ({ y: st.y, mo: st.mo, d: st.d }), today, onPick: setDate });
+for (const tab of document.querySelectorAll('[role=tab]')) {
+  tab.addEventListener('click', () => { st.view = tab.dataset.view; showView(); saveUrl(); });
+  tab.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const other = tab.nextElementSibling ?? tab.previousElementSibling;
+    other.focus(); other.click();
+  });
+}
+$('yChart').addEventListener('pointermove', showYearTip);
+$('yChart').addEventListener('pointerdown', showYearTip);
+$('yChart').addEventListener('pointerleave', () => { $('yTip').hidden = true; });
 $('base').addEventListener('change', e => setBase(e.target.value));
 $('calc').addEventListener('click', calcProfile);
 $('trees').addEventListener('click', async e => {
@@ -453,51 +536,14 @@ $('share').addEventListener('click', async e => {
 });
 
 /* ---------- address search (swisstopo SearchServer) ---------- */
-const q = $('q'), sugg = $('sugg');
-let results = [], sel = -1, sTimer, sCtl;
-const strip = s => new DOMParser().parseFromString(String(s), 'text/html').body.textContent || '';
-function showSugg() {
-  sugg.textContent = '';
-  results.forEach((r, i) => {
-    const li = document.createElement('li');
-    li.setAttribute('role', 'option'); li.setAttribute('aria-selected', i === sel);
-    li.textContent = r.label;
-    li.addEventListener('mousedown', ev => { ev.preventDefault(); pick(i); });
-    sugg.appendChild(li);
-  });
-  sugg.style.display = results.length ? 'block' : 'none';
-  q.setAttribute('aria-expanded', results.length > 0);
-}
-function pick(i) {
-  const r = results[i]; if (!r) return;
-  q.value = r.label; results = []; showSugg();
-  setPoint(r.lon, r.lat, r.label, null, true);
-}
-q.addEventListener('input', () => {
-  clearTimeout(sTimer);
-  const v = q.value.trim();
-  if (v.length < 3) { results = []; showSugg(); return; }
-  sTimer = setTimeout(async () => {
-    try {
-      if (sCtl) sCtl.abort(); sCtl = new AbortController();
-      const u = `${URLS.search}?type=locations&sr=4326&limit=8&lang=de&searchText=${encodeURIComponent(v)}`;
-      const j = await (await fetch(u, { signal: sCtl.signal })).json();
-      results = (j.results || []).filter(r => r.attrs && Number.isFinite(+r.attrs.lat) && Number.isFinite(+r.attrs.lon))
-        .map(r => ({ label: strip(r.attrs.label), lat: +r.attrs.lat, lon: +r.attrs.lon }));
-      sel = -1; showSugg();
-    } catch (err) { if (err.name !== 'AbortError') msg('Adresssuche nicht erreichbar.'); }
-  }, 250);
-});
-q.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' && results.length) { sel = (sel + 1) % results.length; showSugg(); e.preventDefault(); }
-  else if (e.key === 'ArrowUp' && results.length) { sel = (sel - 1 + results.length) % results.length; showSugg(); e.preventDefault(); }
-  else if (e.key === 'Enter') { pick(sel < 0 ? 0 : sel); e.preventDefault(); }
-  else if (e.key === 'Escape') { results = []; showSugg(); }
-});
-q.addEventListener('blur', () => setTimeout(() => { results = []; showSugg(); }, 150));
+const searchFailed = () => msg('Adresssuche nicht erreichbar.');
+initSearch({ input: $('q'), list: $('sugg'), onPick: r => setPoint(r.lon, r.lat, r.label, null, true), onError: searchFailed });
+initSearch({ input: $('cq'), list: $('csugg'), onPick: setCompare, onClear: () => setCompare(null), onError: searchFailed });
 
 /* ---------- start ---------- */
-q.value = st.label === 'Bundesplatz, Bern' ? '' : st.label;
+$('q').value = st.label === 'Bundesplatz, Bern' ? '' : st.label;
+$('cq').value = st.compare?.label ?? '';
+showView();
 update(); drawProfile();
 setPoint(st.lon, st.lat, st.label, null, true);
 
