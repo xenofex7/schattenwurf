@@ -22,6 +22,7 @@
   --shade: light-dark(#8d958c, #4a524c);
   --night: light-dark(#d6d0c2, #262c28);
   --terrain: light-dark(#a9b3a2, #3b463e);
+  --tree: light-dark(#5d8a63, #6f9c75);
   --place-a: light-dark(#e0a11f, #c98f14);
   --place-b: light-dark(#147a52, #2a9167);
 }
@@ -93,6 +94,7 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 .ticks { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 0 4px }
 .stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line) }
 .stats div { display: flex; flex-direction: column }
+.stats [hidden] { display: none }
 .stats dt { font-size: 13px; color: var(--muted) }
 .stats dd { margin: 0; font-size: 20px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums }
 #here dd { display: flex; align-items: center; gap: 8px }
@@ -133,9 +135,10 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 .yhead h2 { flex: 1 1 260px }
 .yhead .search { flex: 0 1 420px }
 .ysum { border-top: 0; padding-top: 0 }
-.ysum i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
-.ysum i.a, .col i.a { background: var(--place-a) }
-.ysum i.b, .col i.b { background: var(--place-b) }
+.ysum i, .ytable i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+.ysum i.a, .ytable i.a, .col i.a { background: var(--place-a) }
+.ysum i.b, .ytable i.b, .col i.b { background: var(--place-b) }
+.ysum .sub { font-size: 13px; font-weight: 400; color: var(--muted); white-space: normal }
 #yearView.solo .cmp { display: none }
 .ychart { position: relative }
 .plot { position: relative; height: 220px; margin: 8px 0 26px 36px }
@@ -153,6 +156,8 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 .ytable thead [scope=colgroup] { max-width: 260px; overflow: hidden; text-overflow: ellipsis; text-align: center; color: var(--ink) }
 .ytable tr > :first-child { position: sticky; left: 0; padding-left: 0; text-align: left; background: var(--panel) }
 .ytable tbody th { font-weight: 400 }
+.ytable .block { border-left: 2px solid var(--line); padding-left: 16px }
+.ytable :has(+ .block) { padding-right: 16px }
 .ytable tfoot { font-weight: 600 }
 .ytable tfoot tr > * { border-bottom: 0 }
 
@@ -166,6 +171,8 @@ select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; bo
 #diagram .hr { fill: var(--sun); stroke: var(--panel); stroke-width: 1.5 }
 #diagram .hr.off { fill: var(--shade) }
 #diagram .hrl { fill: var(--ink); font-size: 11px }
+#diagram .tree { fill: var(--tree); fill-opacity: .7 }
+#diagram .built { fill: var(--shade); fill-opacity: .8 }
 #diagram .sky { fill: var(--terrain); fill-opacity: .9; stroke: var(--acc); stroke-width: 1.5 }
 #diagram .sun { fill: var(--sun); stroke: var(--ink); stroke-width: 2 }
 #diagram .sun.off { fill: var(--shade) }

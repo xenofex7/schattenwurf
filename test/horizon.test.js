@@ -11,7 +11,7 @@ test('distances grow geometrically from 20 m to 25 km', () => {
   const d = distances();
   assert.equal(d[0], 20);
   assert.ok(d.at(-1) <= 25000 && d.at(-1) > 23000);
-  for (let i = 1; i < d.length; i++) near(d[i] / d[i - 1], 1.07, 1e-9, 'ratio');
+  for (let i = 1; i < d.length; i++) near(d[i] / d[i - 1], 1.025, 1e-9, 'ratio');
 });
 
 test('tile level gets coarser with distance', () => {

@@ -5,7 +5,7 @@ import { daysInMonth } from './calendar.js';
 const AXIS_STEP = 100;
 const toHours = min => Math.round(min / 60);
 const grouped = h => String(h).replace(/\B(?=(\d{3})+$)/g, "'");
-const clock = min => `${Math.floor(Math.round(min) / 60)}:${pad(Math.round(min) % 60)}`;
+export const clock = min => `${Math.floor(Math.round(min) / 60)}:${pad(Math.round(min) % 60)}`;
 
 export const formatTotal = min => `${grouped(toHours(min))} h`;
 export const formatDiff = (a, b) => {
@@ -15,24 +15,33 @@ export const formatDiff = (a, b) => {
 
 export function summarize(minutes) {
   const s = [...minutes].sort((a, b) => a - b), mid = s.length >> 1;
+  const total = s.reduce((sum, v) => sum + v, 0);
   return {
     min: s[0],
     median: s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2,
     max: s.at(-1),
-    total: s.reduce((sum, v) => sum + v, 0)
+    mean: total / s.length,
+    total
   };
 }
 
-export function yearStats(profile, y, lat, lon) {
+export function yearStats(profile, y, lat, lon, blockedBy) {
   const days = Array.from({ length: 12 }, (_, i) =>
-    Array.from({ length: daysInMonth(y, i + 1) }, (_, d) => sunWindow(profile, y, i + 1, d + 1, lat, lon).minutes));
-  return { months: days.map(summarize), year: summarize(days.flat()) };
+    Array.from({ length: daysInMonth(y, i + 1) }, (_, d) => sunWindow(profile, y, i + 1, d + 1, lat, lon, 2, blockedBy)));
+  const by = {};
+  let aboveTerrain = 0;
+  for (const w of days.flat()) {
+    aboveTerrain += w.minutes;
+    for (const [kind, minutes] of Object.entries(w.by)) by[kind] = (by[kind] ?? 0) + minutes;
+  }
+  const sun = days.map(month => month.map(w => w.sun));
+  return { months: sun.map(summarize), year: summarize(sun.flat()), aboveTerrain, by };
 }
 
-const cells = (s, cls) => [clock(s.min), clock(s.median), clock(s.max), formatTotal(s.total)]
-  .map(v => `<td class="${cls}">${v}</td>`).join('');
-const row = (name, a, b) => `<tr><th scope="row">${name}</th>${cells(a, 'a')}`
-  + (b ? `${cells(b, 'b')}<td class="diff">${formatDiff(a.total, b.total)}</td>` : '') + '</tr>';
+const cells = (s, cls) => [clock(s.min), clock(s.median), clock(s.mean), clock(s.max), formatTotal(s.total)]
+  .map((v, i) => `<td class="${i ? '' : cls}">${v}</td>`).join('');
+const row = (name, a, b) => `<tr><th scope="row">${name}</th>${cells(a, '')}`
+  + (b ? `${cells(b, 'block')}<td class="block">${formatDiff(a.total, b.total)}</td>` : '') + '</tr>';
 
 export const yearRows = (months, a, b) => months.map((name, i) => row(name, a.months[i], b?.months[i])).join('');
 export const yearFoot = (a, b) => row('Jahr', a.year, b?.year);

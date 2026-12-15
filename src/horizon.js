@@ -8,7 +8,7 @@ export const EARTH_R = 6371000;
 export const REFRACTION_K = 0.13;
 
 /** Sample distances in metres, geometric spacing: dense near the point, sparse far away. */
-export function distances(min = 20, max = 25000, factor = 1.07) {
+export function distances(min = 20, max = 25000, factor = 1.025) {
   const out = [];
   for (let d = min; d <= max; d *= factor) out.push(d);
   return out;
@@ -73,23 +73,30 @@ export function sunAboveHorizon(profile, sp) {
 
 /**
  * When does the sun clear the terrain on a given day?
- * @returns {{first:number|null, last:number|null, minutes:number, spans:[number, number][]}} local minutes of
- *   first/last sun, total minutes and time spans of sun above the skyline (terrain only, buildings not included)
+ * @returns {{first:number|null, last:number|null, minutes:number, spans:[number, number][],
+ *   sun:number, shaded:[number, number, string][], by:Object<string, number>}} local minutes of first/last sun,
+ *   total minutes and time spans above the skyline; sun, shaded and by account for what blockedBy reports
  */
-export function sunWindow(profile, y, mo, d, lat, lon, step = 2) {
+export function sunWindow(profile, y, mo, d, lat, lon, step = 2, blockedBy = () => null) {
   const dt = dayTimes(y, mo, d, lat, lon);
-  if (dt.rise == null) return { first: null, last: null, minutes: 0, spans: [] };
-  const spans = [];
-  let minutes = 0;
+  if (dt.rise == null) return { first: null, last: null, minutes: 0, spans: [], sun: 0, shaded: [], by: {} };
+  const spans = [], shaded = [], by = {};
+  let minutes = 0, sun = 0;
+  const extend = (list, m, kind) => {
+    const open = list.at(-1);
+    if (open && open[1] === m && open[2] === kind) open[1] = m + step;
+    else list.push(kind ? [m, m + step, kind] : [m, m + step]);
+  };
   const a = Math.max(0, Math.floor(dt.rise) - 30), b = Math.min(1440, Math.ceil(dt.set) + 30);
   for (let m = a; m < b; m += step) {
-    if (sunAboveHorizon(profile, sunPos(toUtc(y, mo, d, m + step / 2), lat, lon))) {
-      const open = spans.at(-1);
-      if (open && open[1] === m) open[1] = m + step; else spans.push([m, m + step]);
-      minutes += step;
-    }
+    const sp = sunPos(toUtc(y, mo, d, m + step / 2), lat, lon);
+    if (!sunAboveHorizon(profile, sp)) continue;
+    extend(spans, m);
+    minutes += step;
+    const kind = blockedBy(sp);
+    if (kind) { extend(shaded, m, kind); by[kind] = (by[kind] ?? 0) + step; } else sun += step;
   }
-  return { first: spans[0]?.[0] ?? null, last: spans.at(-1)?.[1] ?? null, minutes, spans };
+  return { first: spans[0]?.[0] ?? null, last: spans.at(-1)?.[1] ?? null, minutes, spans, sun, shaded, by };
 }
 
 /**

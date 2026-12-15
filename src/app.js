@@ -1,10 +1,11 @@
 // Schattenwurf – UI, Cesium scene and shadow checks.
 import { rad, deg, pad, hm, compass, toUtc, sunPos, dayTimes } from './sun.js';
 import { computeHorizon, horizonAt, sunWindow } from './horizon.js';
+import { KINDS, addShade, emptyShade, shadeAt, shadeCells } from './shade.js';
 import { diagramSvg } from './diagram.js';
 import { initCalendar } from './calendar.js';
 import { initSearch } from './search.js';
-import { yearStats, yearRows, yearFoot, yearChart, formatTotal, formatDiff } from './year.js';
+import { yearStats, yearRows, yearFoot, yearChart, clock, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
 const C = window.Cesium;
@@ -23,8 +24,11 @@ const EYE = 1.5;           // observer height above ground or roof, metres
 const PIN_MIN_GAP = 5;
 const PROFILE_STEP = 10;   // minutes between checks in the day profile
 const THUMB = 24;
-const TERRAIN_TOLERANCE = 1;
-const TERRAIN_MAX_FRAMES = 600;
+const PROBE_HEIGHT = 150;
+const PICK_WIDTH = 0.2;
+const WARM_UP_RAYS = 100;
+const SHADE_FRAME_MS = 40;
+const PLURAL = { 'Gebäude': 'Gebäude', Baum: 'Bäume', Bauwerk: 'Bauwerke' };
 const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
 const msg = t => { $('msg').textContent = t || ''; };
 
@@ -33,12 +37,12 @@ const today = () => { const n = new Date(); return { y: n.getFullYear(), mo: n.g
 const st = {
   lat: 46.94650, lon: 7.44400, h: null, ground: null, label: 'Bundesplatz, Bern',
   ...today(), t: 720,
-  profile: null, horizon: null, compare: null, view: 'day'
+  profile: null, horizon: null, shade: null, compare: null, view: 'day'
 };
 try {
   const p = new URLSearchParams(location.search);
   if (p.get('lat') && p.get('lon')) { st.lat = +p.get('lat'); st.lon = +p.get('lon'); st.label = p.get('q') || 'Gewählter Punkt'; }
-  if (p.get('clat') && p.get('clon')) st.compare = { lat: +p.get('clat'), lon: +p.get('clon'), label: p.get('cq') || 'Vergleichspunkt', horizon: null };
+  if (p.get('clat') && p.get('clon')) st.compare = { lat: +p.get('clat'), lon: +p.get('clon'), label: p.get('cq') || 'Vergleichspunkt' };
   if (p.get('view') === 'year') st.view = 'year';
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.get('d') || '')) { const [a, b, c] = p.get('d').split('-').map(Number); st.y = a; st.mo = b; st.d = c; }
   if (/^\d{1,2}:\d{2}$/.test(p.get('t') || '')) { const [a, b] = p.get('t').split(':').map(Number); st.t = Math.min(1435, a * 60 + b); }
@@ -87,9 +91,9 @@ if (viewer) {
     }
     msg('3D-Gebäude nicht erreichbar.');
   })();
-  C.Cesium3DTileset.fromUrl(URLS.tlm, { maximumScreenSpaceError: 8 })
+  ready.structures = C.Cesium3DTileset.fromUrl(URLS.tlm, { maximumScreenSpaceError: 8 })
     .then(ts => { ts.shadows = C.ShadowMode.ENABLED; scene.primitives.add(ts); }).catch(() => {});
-  setTrees($('trees').getAttribute('aria-pressed') === 'true');
+  ready.trees = setTrees($('trees').getAttribute('aria-pressed') === 'true');
   Promise.all([ready.terrain, ready.tiles]).then(() => { if ($('msg').textContent.startsWith('3D-Daten')) msg(''); });
 
   marker = viewer.entities.add({
@@ -154,7 +158,8 @@ function setBase(v) {
 
 async function setPoint(lon, lat, label, h, fly) {
   stopPlay();
-  Object.assign(st, { lon, lat, label, h: h ?? null, ground: null, profile: null, horizon: null });
+  horTok++;
+  Object.assign(st, { lon, lat, label, h: h ?? null, ground: null, profile: null, horizon: null, shade: null });
   if (marker) marker.position = C.Cartesian3.fromDegrees(lon, lat, h ?? 0);
   update(); drawProfile(); saveUrl();
   if (!viewer) return;
@@ -184,24 +189,26 @@ async function groundHeight() {
   return ground;
 }
 
-function renderedTerrainMatches(place, ground) {
-  return new Promise(resolve => {
-    let frames = 0;
-    const off = scene.postRender.addEventListener(() => {
-      const ok = Math.abs(scene.globe.getHeight(place) - ground) < TERRAIN_TOLERANCE;
-      if (ok || ++frames > TERRAIN_MAX_FRAMES) { off(); resolve(ok); }
-    });
-  });
+function pickObject(ray, exclude) {
+  scene.globe.show = false;
+  try {
+    const hit = scene.pickFromRay(ray, exclude, PICK_WIDTH);
+    return hit?.object && hit.position ? hit : null;
+  } finally { scene.globe.show = true; }
 }
+const loadTilesAlong = (ray, exclude) => scene.pickFromRayMostDetailed(ray, exclude, PICK_WIDTH);
+const objectsReady = () => Promise.all([ready.tiles, ready.structures, ready.trees]);
 
 async function measureHeight(lon, lat) {
   const ground = await terrainHeight(lon, lat);
   if (!Number.isFinite(ground)) return 0;
-  await ready.tiles;
-  const place = C.Cartographic.fromDegrees(lon, lat);
-  if (!scene.sampleHeightSupported || !await renderedTerrainMatches(place, ground)) return ground;
-  const [top] = await scene.sampleHeightMostDetailed([place.clone()], [marker]);
-  return top.height - ground > TERRAIN_TOLERANCE ? top.height : ground;
+  await objectsReady();
+  const above = C.Cartesian3.fromDegrees(lon, lat, ground + PROBE_HEIGHT);
+  const down = C.Cartesian3.negate(C.Ellipsoid.WGS84.geodeticSurfaceNormal(above), new C.Cartesian3());
+  const ray = new C.Ray(above, down), exclude = trees ? [marker, trees] : [marker];
+  await loadTilesAlong(ray, exclude);
+  const hit = pickObject(ray, exclude);
+  return hit ? Math.max(ground, C.Cartographic.fromCartesian(hit.position).height) : ground;
 }
 
 let heightJob = null;
@@ -216,29 +223,50 @@ async function pointHeight() {
 }
 
 /* ---------- shadow checks ---------- */
-/** Does a building, bridge or tree block the sun ray from the point? Uses the 3D tiles currently loaded. */
-function blockedByObjects(sp, h) {
-  const o = C.Cartesian3.fromDegrees(st.lon, st.lat, h + EYE);
+function sunRay(place, h, sp) {
+  const o = C.Cartesian3.fromDegrees(place.lon, place.lat, h + EYE);
   const enu = C.Transforms.eastNorthUpToFixedFrame(o);
   const a = rad(sp.az), e = rad(sp.el);
   const loc = new C.Cartesian3(Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e));
-  const dir = C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(enu, loc, new C.Cartesian3()), new C.Cartesian3());
-  try {
-    const hit = scene.pickFromRay(new C.Ray(o, dir), [marker], 0.2);
-    if (!C.defined(hit) || !C.defined(hit.object)) return null;
-    const url = hit.object.tileset?.resource?.url ?? '';
-    const kind = url.includes('vegetation') ? 'Baum' : url.includes('swissbuildings3d') ? 'Gebäude' : 'Bauwerk';
-    return { kind, dist: Math.round(C.Cartesian3.distance(o, hit.position)) };
-  } catch (err) { return null; }
+  return new C.Ray(o, C.Cartesian3.normalize(C.Matrix4.multiplyByPointAsVector(enu, loc, new C.Cartesian3()), new C.Cartesian3()));
+}
+/** Does a building, bridge or tree block the sun ray from the point? Uses the 3D tiles currently loaded. */
+function blockedByObjects(place, sp, h) {
+  const ray = sunRay(place, h, sp);
+  const hit = pickObject(ray, [marker]);
+  if (!hit) return null;
+  const url = hit.object.tileset?.resource?.url ?? '';
+  const kind = url.includes('vegetation') ? 'Baum' : url.includes('swissbuildings3d') ? 'Gebäude' : 'Bauwerk';
+  return { kind, dist: Math.round(C.Cartesian3.distance(ray.origin, hit.position)) };
 }
 
-/** { s: 'night' | 'terrain' | 'objects' | 'sun', by?: { kind, dist } } */
+async function computeShade(place, h, { isStale, onProgress }) {
+  await objectsReady();
+  const cells = shadeCells(place.horizon, place.lat), shade = emptyShade(place.lat);
+  const stride = Math.max(1, Math.round(cells.length / WARM_UP_RAYS));
+  await Promise.all(cells.filter((_, i) => i % stride === 0).map(c => loadTilesAlong(sunRay(place, h, c), [marker])));
+  let slice = SHADE_FRAME_MS;
+  for (let i = 0; i < cells.length;) {
+    if (isStale()) return null;
+    for (const end = performance.now() + slice; i < cells.length && performance.now() < end; i++) {
+      const by = blockedByObjects(place, cells[i], h);
+      if (by) addShade(shade, cells[i], by.kind);
+    }
+    onProgress(i / cells.length);
+    const paused = performance.now();
+    await new Promise(requestAnimationFrame);
+    slice = Math.max(SHADE_FRAME_MS, performance.now() - paused);
+  }
+  return shade;
+}
+const objectShade = place => place.shade ? sp => shadeAt(place.shade, sp) : undefined;
+
 function sunState(sp, h) {
   if (st.horizon) {
     if (sp.el <= -1) return { s: 'night' };
     if (sp.el <= horizonAt(st.horizon, sp.az)) return { s: 'terrain' };
   } else if (sp.el <= 0) return { s: 'night' };
-  const by = blockedByObjects(sp, h);
+  const by = blockedByObjects(st, sp, h);
   return by ? { s: 'objects', by } : { s: 'sun' };
 }
 
@@ -250,13 +278,14 @@ async function checkHere() {
   if (sp.el <= -1) { setHere('night'); return; }
   const h = await pointHeight();
   if (tok !== hereTok) return;
-  setHere(sunState(sp, h).s);
+  const { s, by } = sunState(sp, h);
+  setHere(s, by);
 }
 let hereState = null;
-function setHere(s) {
+function setHere(s, by) {
   hereState = s;
   $('hDot').className = 'dot' + (s === 'sun' ? ' on' : '');
-  $('hTxt').textContent = { night: 'Nacht', terrain: 'Bergschatten', objects: 'Schatten', sun: 'Sonne' }[s] || '–';
+  $('hTxt').textContent = { night: 'Nacht', terrain: 'Bergschatten', objects: `Schatten: ${by?.kind}, ${by?.dist} m`, sun: 'Sonne' }[s] || '–';
   drawDiagram();
 }
 
@@ -283,43 +312,62 @@ async function refreshHorizon() {
       + 'Gelbe Linie: Sonnenbahn am gewählten Tag mit Stundenmarken, gestrichelt: 21. Juni und 21. Dezember.';
     msg('');
     update();
-    refreshCompare();
+    await refreshShade();
   } catch (e) {
     if (tok === horTok) msg('Horizont konnte nicht berechnet werden.');
   }
 }
 
+async function refreshShade() {
+  const tok = horTok;
+  const shade = await computeShade({ ...st }, await pointHeight(), {
+    isStale: () => tok !== horTok,
+    onProgress: f => msg(`Schatten von Gebäuden und Bäumen … ${Math.round(f * 100)} %`)
+  });
+  if (!shade) return;
+  st.shade = shade;
+  msg('');
+  update();
+  refreshCompare();
+}
+
 /* ---------- comparison ---------- */
 let cmpTok = 0;
 function setCompare(place) {
-  st.compare = place && { ...place, horizon: null };
+  st.compare = place;
+  msg('');
   drawYear(); saveUrl(); refreshCompare();
 }
 async function refreshCompare() {
   const tok = ++cmpTok, place = st.compare;
-  if (!place || !st.horizon) return;
+  if (!place || place.shade || !st.shade) return;
+  const isStale = () => tok !== cmpTok || !st.shade;
   try {
-    const above = Math.max(0, await pointHeight() - await groundHeight());
-    if (place.horizon && Math.abs(place.above - above) < 1) return;
-    const ground = await terrainHeight(place.lon, place.lat);
-    if (!Number.isFinite(ground)) throw new Error('no terrain height');
-    const horizon = await computeHorizon(C, await ready.terrain, place.lat, place.lon, ground + above + EYE);
-    if (tok !== cmpTok) return;
-    Object.assign(place, { horizon, above });
+    msg('Vergleichsadresse wird berechnet …');
+    const h = await measureHeight(place.lon, place.lat);
+    const horizon = await computeHorizon(C, await ready.terrain, place.lat, place.lon, h + EYE);
+    const shade = await computeShade({ ...place, horizon }, h, {
+      isStale, onProgress: f => msg(`Vergleichsadresse wird berechnet … ${Math.round(f * 100)} %`)
+    });
+    if (!shade) return;
+    Object.assign(place, { horizon, shade });
+    msg('');
     drawYear();
   } catch (e) {
-    if (tok === cmpTok) msg('Vergleichsadresse konnte nicht berechnet werden.');
+    if (!isStale()) msg('Vergleichsadresse konnte nicht berechnet werden.');
   }
 }
 
 /* ---------- year view ---------- */
 let yearKey = null, years = {};
+const byKind = (by, format) => KINDS.filter(k => by[k]).map(k => `${PLURAL[k]} ${format(by[k])}`).join(', ');
+const lossText = s => `${formatTotal(s.aboveTerrain)} über den Bergen` + (s.year.total < s.aboveTerrain ? `, minus ${byKind(s.by, formatTotal)}` : '');
 function drawYear() {
   if (st.view !== 'year') return;
-  const key = [st.horizon, st.lat, st.lon, st.label, st.y, st.compare, st.compare?.horizon];
+  const key = [st.horizon, st.lat, st.lon, st.label, st.y, st.shade, st.compare, st.compare?.shade];
   if (yearKey && key.every((v, i) => v === yearKey[i])) return;
   yearKey = key;
-  const stats = p => p?.horizon ? yearStats(p.horizon, st.y, p.lat, p.lon) : null;
+  const stats = p => p?.shade ? yearStats(p.horizon, st.y, p.lat, p.lon, objectShade(p)) : null;
   const a = stats(st), b = a && stats(st.compare);
   years = { a, b };
   $('yearView').classList.toggle('solo', !st.compare);
@@ -329,6 +377,8 @@ function drawYear() {
   $('ySumA').textContent = a ? formatTotal(a.year.total) : '…';
   $('ySumB').textContent = b ? formatTotal(b.year.total) : '…';
   $('ySumD').textContent = b ? formatDiff(a.year.total, b.year.total) : '…';
+  $('ySubA').textContent = a ? lossText(a) : '';
+  $('ySubB').textContent = b ? lossText(b) : '';
   $('yChart').innerHTML = a ? yearChart(MONTHS, a, b) : '';
   $('yRows').innerHTML = a ? yearRows(MONTHS, a, b) : '';
   $('yFoot').innerHTML = a ? yearFoot(a, b) : '';
@@ -359,14 +409,13 @@ const trackPos = m => `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${m / $('t').
 const trackSpan = (a, b, color) => `linear-gradient(90deg,transparent ${trackPos(a)},var(${color}) ${trackPos(a)},var(${color}) ${trackPos(b)},transparent ${trackPos(b)})`;
 const pin = (m, text, side, far = '') => `<i class="${far}" style="left:${trackPos(m)}"></i><span class="${side} ${far}" style="--at:${trackPos(m)}">`
   + (side === 'before' ? `${text} <b>${hm(m)}</b>` : `<b>${hm(m)}</b> ${text}`) + '</span>';
-function drawPins({ rise, set }, spans) {
+function drawPins({ rise, set }, spans, sunText) {
   if (rise == null) { $('pins').textContent = ''; return; }
   const first = spans.length ? spans[0][0] : null, last = spans.length ? spans.at(-1)[1] : rise;
-  const minutes = spans.reduce((sum, [a, b]) => sum + b - a, 0);
   $('pins').innerHTML = pin(rise, 'Aufgang', 'before') + pin(set, 'Nacht', 'after')
     + (first != null && first - rise >= PIN_MIN_GAP ? pin(first, 'Sonne', 'before', 'far') : '')
     + (set - last >= PIN_MIN_GAP ? pin(last, 'Bergschatten', 'after', 'far') : '')
-    + (st.horizon && minutes ? `<span class="mid" style="left:${trackPos((first + last) / 2)}"><b>${dur(minutes)}</b></span>` : '');
+    + (st.horizon && first != null ? `<span class="mid" style="left:${trackPos((first + last) / 2)}"><b>${sunText}</b></span>` : '');
 }
 function update() {
   const utc = toUtc(st.y, st.mo, st.d, st.t);
@@ -381,16 +430,21 @@ function update() {
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
   $('sEl').textContent = `${sp.el.toFixed(1)}°`;
   $('sLen').textContent = dur(dt.len);
+  let shaded = [], sunText = '…', loss = '';
   let sunSpans = dt.rise == null ? [] : [[dt.rise, dt.set]];
   if (st.horizon) {
-    const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon);
-    sunSpans = w.spans;
+    const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon, 2, objectShade(st));
+    sunSpans = w.spans; shaded = w.shaded;
+    sunText = (st.shade ? '' : 'max. ') + dur(w.sun);
+    loss = byKind(w.by, clock);
     $('sMt').textContent = w.first == null ? 'keine Sonne' : `${hm(w.first)}–${hm(w.last)}`;
-    $('sSun').textContent = dur(w.minutes);
-  } else $('sMt').textContent = $('sSun').textContent = '…';
-  const layers = sunSpans.map(([a, b]) => trackSpan(a, b, '--sun'));
+  } else $('sMt').textContent = '…';
+  $('sSun').textContent = sunText;
+  $('sBy').textContent = loss;
+  $('sBy').parentElement.hidden = !loss;
+  const layers = [...shaded.map(([a, b]) => trackSpan(a, b, '--shade')), ...sunSpans.map(([a, b]) => trackSpan(a, b, '--sun'))];
   if (dt.rise != null) layers.push(trackSpan(dt.rise, dt.set, '--terrain'));
-  drawPins(dt, sunSpans);
+  drawPins(dt, sunSpans, sunText);
   $('t').style.setProperty('--trk', [...layers, 'var(--night)'].join(','));
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
   if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); requestAnimationFrame(checkHere); }
@@ -402,7 +456,7 @@ function update() {
 function drawDiagram() {
   const sun = sunPos(toUtc(st.y, st.mo, st.d, st.t), st.lat, st.lon);
   $('diagram').innerHTML = diagramSvg({
-    profile: st.horizon, date: { y: st.y, mo: st.mo, d: st.d }, lat: st.lat, lon: st.lon, sun, sunNow: hereState === 'sun'
+    profile: st.horizon, shade: st.shade, date: { y: st.y, mo: st.mo, d: st.d }, lat: st.lat, lon: st.lon, sun, sunNow: hereState === 'sun'
   });
 }
 
@@ -524,7 +578,10 @@ $('base').addEventListener('change', e => setBase(e.target.value));
 $('calc').addEventListener('click', calcProfile);
 $('trees').addEventListener('click', async e => {
   await setTrees(e.currentTarget.getAttribute('aria-pressed') !== 'true');
-  st.profile = null; drawProfile(); checkHere();
+  st.profile = null; st.shade = null;
+  if (st.compare) st.compare.shade = null;
+  update(); drawProfile();
+  if (st.horizon) refreshHorizon();
 });
 $('share').addEventListener('click', async e => {
   const b = e.currentTarget;

@@ -23,13 +23,14 @@ function pathD(pts) {
 /**
  * @param {object} o
  * @param {{step:number, el:Float32Array}|null} o.profile terrain horizon
+ * @param {{cells:{az:number, el:number, kind:string}[]}|null} o.shade directions blocked by buildings and trees
  * @param {{y:number, mo:number, d:number}} o.date selected date
  * @param {number} o.lat
  * @param {number} o.lon
  * @param {{az:number, el:number}} o.sun current sun position
  * @param {boolean} o.sunNow whether the point currently has direct sun
  */
-export function diagramSvg({ profile, date, lat, lon, sun, sunNow }) {
+export function diagramSvg({ profile, shade, date, lat, lon, sun, sunNow }) {
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sonnenbahn und Horizont">`;
 
   // grid
@@ -40,6 +41,11 @@ export function diagramSvg({ profile, date, lat, lon, sun, sunNow }) {
   for (let a = 0; a <= 360; a += 45) {
     s += `<line class="grid" x1="${f(x(a))}" x2="${f(x(a))}" y1="${PAD_T}" y2="${H - PAD_B}"/>`;
     s += `<text class="ax" x="${f(x(a))}" y="${H - 6}" text-anchor="middle">${compass(a % 360)}</text>`;
+  }
+
+  for (const [cls, isKind] of [['tree', k => k === 'Baum'], ['built', k => k !== 'Baum']]) {
+    const marks = (shade?.cells ?? []).filter(c => isKind(c.kind) && c.el > 0);
+    s += `<path class="${cls}" d="${marks.map(c => `M${f(x(c.az) - 3)} ${f(y(c.el) - 3)}h6v6h-6z`).join('')}"/>`;
   }
 
   // reference paths: summer and winter solstice

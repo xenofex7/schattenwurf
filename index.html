@@ -96,8 +96,9 @@
     <div><dt>Azimut</dt><dd id="sAz">–</dd></div>
     <div><dt>Sonnenhöhe</dt><dd id="sEl">–</dd></div>
     <div><dt>Taglänge</dt><dd id="sLen">–</dd></div>
-    <div title="Zeit, in der die Sonne über den Bergen steht, ohne Schatten von Gebäuden und Bäumen"><dt>Sonnenstunden</dt><dd id="sSun">…</dd></div>
+    <div title="Direkte Sonne am Messpunkt bei klarem Himmel, nach Abzug der Schatten von Bergen, Gebäuden und Bäumen"><dt>Sonnenstunden</dt><dd id="sSun">…</dd></div>
     <div id="here"><dt>Am Messpunkt</dt><dd><span class="dot" id="hDot"></span><span id="hTxt">–</span></dd></div>
+    <div hidden><dt>Schatten durch</dt><dd id="sBy"></dd></div>
   </dl>
 </section>
 </div>
@@ -133,6 +134,11 @@
 
     <h3>Sonnenbahn und Horizont</h3>
     <div id="diagram" aria-live="polite"></div>
+    <div class="leg">
+      <span><i style="background:var(--terrain)"></i>Berge</span>
+      <span><i style="background:var(--tree)"></i>Bäume</span>
+      <span><i style="background:var(--shade)"></i>Gebäude und Bauwerke</span>
+    </div>
     <p id="dNote">Die Silhouette zeigt die Berge rund um den Messpunkt. Gelbe Linie: Sonnenbahn am gewählten Tag mit Stundenmarken, gestrichelt: 21. Juni und 21. Dezember.</p>
   </div>
   <div class="in" id="yearView" role="tabpanel" aria-labelledby="tabYear" hidden>
@@ -145,8 +151,8 @@
       </div>
     </div>
     <dl class="stats ysum">
-      <div><dt><i class="a"></i><span id="yNameA"></span></dt><dd id="ySumA"></dd></div>
-      <div class="cmp"><dt><i class="b"></i><span id="yNameB"></span></dt><dd id="ySumB"></dd></div>
+      <div><dt><i class="a"></i><span id="yNameA"></span></dt><dd id="ySumA"></dd><dd class="sub" id="ySubA"></dd></div>
+      <div class="cmp"><dt><i class="b"></i><span id="yNameB"></span></dt><dd id="ySumB"></dd><dd class="sub" id="ySubB"></dd></div>
       <div class="cmp"><dt>Differenz</dt><dd id="ySumD"></dd></div>
     </dl>
     <h3>Sonnenstunden pro Monat</h3>
@@ -158,14 +164,14 @@
     <div class="tblwrap" tabindex="0" role="region" aria-label="Jahrestabelle">
       <table class="ytable">
         <thead>
-          <tr class="cmp"><td></td><th scope="colgroup" colspan="4" id="yColA"></th><th scope="colgroup" colspan="4" id="yColB"></th><td></td></tr>
-          <tr><th scope="col">Monat</th><th scope="col">Min.</th><th scope="col">Median</th><th scope="col">Max.</th><th scope="col">Summe</th><th scope="col" class="cmp">Min.</th><th scope="col" class="cmp">Median</th><th scope="col" class="cmp">Max.</th><th scope="col" class="cmp">Summe</th><th scope="col" class="cmp">Differenz</th></tr>
+          <tr class="cmp"><td></td><th scope="colgroup" colspan="5"><i class="a"></i><span id="yColA"></span></th><th scope="colgroup" colspan="5" class="block"><i class="b"></i><span id="yColB"></span></th><td class="block"></td></tr>
+          <tr><th scope="col">Monat</th><th scope="col">Min.</th><th scope="col">Median</th><th scope="col">Schnitt</th><th scope="col">Max.</th><th scope="col">Summe</th><th scope="col" class="cmp block">Min.</th><th scope="col" class="cmp">Median</th><th scope="col" class="cmp">Schnitt</th><th scope="col" class="cmp">Max.</th><th scope="col" class="cmp">Summe</th><th scope="col" class="cmp block">Differenz</th></tr>
         </thead>
         <tbody id="yRows"></tbody>
         <tfoot id="yFoot"></tfoot>
       </table>
     </div>
-    <p>Zeit, in der die Sonne über den Bergen steht, bei klarem Himmel. Min., Median und Max. gelten pro Tag in Stunden und Minuten. Schatten von Gebäuden und Bäumen sowie Wolken sind nicht eingerechnet. Beide Adressen werden auf gleicher Höhe über Boden verglichen.</p>
+    <p>Direkte Sonne bei klarem Himmel, nach Abzug der Schatten von Bergen, Gebäuden und Bäumen. Wolken sind nicht eingerechnet. Min., Median, Schnitt und Max. gelten pro Tag in Stunden und Minuten. Die Vergleichsadresse wird auf dem Dach gemessen, ohne Gebäude am Boden. Näherung auf etwa 10 Minuten pro Tag.</p>
   </div>
 </section>
 
