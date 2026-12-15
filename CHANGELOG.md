@@ -7,21 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.1.1] - 2026-12-15
+## [1.2.0] - 2026-12-15
 
 ### Added
 - Year view with sun statistics for the whole year and a comparison between addresses
-- The time slider now shows when the sun is behind the mountains and how long it stays above them
-- Sunrise, first sun, mountain shade and nightfall are marked directly above the time slider
-- New calendar and a "Today" button for picking the date
-- Logo in the page header
+- The time slider now shows mountain shade, how long the sun stays above the mountains, and markers for sunrise, first sun, mountain shade and nightfall
+- New calendar with a "Today" button for picking the date
+- Compass rose that turns and tilts along with the 3D view
+- Design menu with four additional looks
 
 ### Changed
-- The stats row shows sun hours instead of sunrise and sunset, and shade from buildings and trees now counts against them
-- Cleaner look with square corners and thinner borders, and date and time controls each get their own row
+- The stats row shows sun hours instead of sunrise and sunset, and shade from buildings and trees is now subtracted from them
+- Refreshed interface with square corners, thinner borders, the logo in the header, and date and time controls on separate rows
 
 ### Fixed
-- The measuring point no longer ends up at the wrong height when the page loads slowly
+- The measuring point now gets the correct height no matter how fast the map loads
 
 ## [1.0.2] - 2026-12-14
 
