@@ -7,12 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.4] - 2026-12-15
+## [1.1.0] - 2026-12-15
 
 ### Added
-- Your own date picker plus a "Today" button, so you can switch to any date and get back to today in one click
-- Mountain shade now shows on the time slider, so you can see when the terrain blocks the sun
-- Sunrise, first sun, mountain shade and nightfall times appear directly above the time slider
+- New year view with sun statistics for the whole year, including a comparison between two addresses
+- The time slider now shows when the sun is behind the mountains and how long it stays above them
+- Sunrise, first sun, mountain shade and nightfall times are pinned above the time slider
+- A new calendar and a "Today" button make it quicker to pick a date
+
+### Changed
+- The stats row now shows sun hours instead of sunrise and sunset times
+- Sun hours now subtract the shade from nearby buildings and trees
+- Date and time controls now always sit on separate rows
+
+### Fixed
+- The measuring point no longer ends up at the wrong height when the map loads slowly
 
 ## [1.0.2] - 2026-12-14
 
