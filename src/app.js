@@ -19,6 +19,7 @@ const URLS = {
 };
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const EYE = 1.5;           // observer height above ground or roof, metres
+const PIN_MIN_GAP = 5;
 const PROFILE_STEP = 10;   // minutes between checks in the day profile
 const THUMB = 24;
 const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
@@ -265,6 +266,15 @@ async function refreshHorizon() {
 /* ---------- UI update ---------- */
 const trackPos = m => `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${m / $('t').max})`;
 const trackSpan = (a, b, color) => `linear-gradient(90deg,transparent ${trackPos(a)},var(${color}) ${trackPos(a)},var(${color}) ${trackPos(b)},transparent ${trackPos(b)})`;
+const pin = (m, text, side, far = '') => `<i class="${far}" style="left:${trackPos(m)}"></i><span class="${side} ${far}" style="--at:${trackPos(m)}">`
+  + (side === 'before' ? `${text} <b>${hm(m)}</b>` : `<b>${hm(m)}</b> ${text}`) + '</span>';
+function drawPins({ rise, set }, spans) {
+  if (rise == null) { $('pins').textContent = ''; return; }
+  const first = spans.length ? spans[0][0] : null, last = spans.length ? spans.at(-1)[1] : rise;
+  $('pins').innerHTML = pin(rise, 'Aufgang', 'before') + pin(set, 'Nacht', 'after')
+    + (first != null && first - rise >= PIN_MIN_GAP ? pin(first, 'Sonne', 'before', 'far') : '')
+    + (set - last >= PIN_MIN_GAP ? pin(last, 'Bergschatten', 'after', 'far') : '');
+}
 function update() {
   const utc = toUtc(st.y, st.mo, st.d, st.t);
   const sp = sunPos(utc, st.lat, st.lon);
@@ -289,6 +299,7 @@ function update() {
   } else $('sMt').textContent = '…';
   const layers = sunSpans.map(([a, b]) => trackSpan(a, b, '--sun'));
   if (dt.rise != null) layers.push(trackSpan(dt.rise, dt.set, '--terrain'));
+  drawPins(dt, sunSpans);
   $('t').style.setProperty('--trk', [...layers, 'var(--night)'].join(','));
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
   if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); requestAnimationFrame(checkHere); }

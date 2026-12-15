@@ -74,7 +74,15 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 select { font: inherit; font-size: 16px; min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink) }
 .time { flex: 1 1 360px }
 .time .lbl b { color: var(--ink); font-size: 16px }
-#t { width: 100%; margin: 6px 0 0; height: 28px; appearance: none; background: transparent; cursor: pointer }
+.pins { position: relative; height: 44px; font-size: 13px; line-height: 18px; color: var(--muted); pointer-events: none }
+.pins i { position: absolute; top: 20px; bottom: -10px; width: 1.5px; background: var(--muted) }
+.pins i.far { top: 0 }
+.pins span { position: absolute; z-index: 1; top: 20px; min-width: max-content; padding: 0 6px; background: var(--panel) content-box }
+.pins span.far { top: 0 }
+.pins .before { left: 0; width: var(--at); text-align: right }
+.pins .after { right: 0; width: calc(100% - var(--at)) }
+.pins b { color: var(--ink); font-variant-numeric: tabular-nums }
+#t { position: relative; width: 100%; margin: 0; height: 28px; appearance: none; background: transparent; cursor: pointer }
 #t::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--trk, var(--night)) }
 #t::-moz-range-track { height: 8px; border-radius: 4px; background: var(--trk, var(--night)) }
 #t::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: var(--panel); border: 2px solid var(--acc); box-shadow: 0 1px 4px rgb(0 0 0/.25) }
