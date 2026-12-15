@@ -32,11 +32,15 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 
 /* ---------- header ---------- */
-.top { max-width: 1400px; margin: 0 auto; padding: 18px max(2vw, 12px) 0; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap }
+.top { max-width: 1400px; margin: 0 auto; padding: 18px max(2vw, 12px) 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap }
 .top h1 { margin: 0; font-size: 22px; letter-spacing: -.01em }
 .top h1 svg { width: 32px; height: 32px; margin-right: 10px; vertical-align: -6px }
 .top h1 span { color: var(--muted); font-weight: 500 }
-.top a { color: var(--muted); font-size: 14px }
+.top h1 span::before { content: "· " }
+.top .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 14px }
+.top a { color: inherit; margin-right: 8px }
+.top select { min-height: 36px; font-size: 14px }
+.hero { display: none }
 
 /* ---------- controls ---------- */
 .wrap { max-width: 1400px; margin: 0 auto; padding: 12px max(2vw, 12px) 24px }
@@ -174,7 +178,7 @@ select { font: inherit; font-size: 16px; min-height: 44px; appearance: none; pad
 .ytable tfoot { font-weight: 600 }
 .ytable tfoot tr > * { border-bottom: 0 }
 
-#diagram svg { width: 100%; height: auto; display: block; font: 12px "Instrument Sans", system-ui, sans-serif }
+#diagram svg { width: 100%; height: auto; display: block; font-size: 12px }
 #diagram .grid { stroke: var(--line); stroke-width: 1 }
 #diagram .grid.zero { stroke: var(--muted) }
 #diagram .ax { fill: var(--muted) }

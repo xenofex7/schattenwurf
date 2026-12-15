@@ -8,17 +8,30 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <link href="css/style.css" rel="stylesheet">
+<link href="css/themes.css" rel="stylesheet">
+<script>{ const theme = localStorage.getItem('theme'); if (theme) document.documentElement.dataset.theme = theme; }</script>
 </head>
 <body>
+<div class="page">
 
 <header class="top">
-  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="20" cy="12" r="7" fill="var(--sun)"/><path d="M2 30 12 14l6 8 4-5 8 13z" fill="var(--acc)"/></svg>Schattenwurf <span>· Sonne und Schatten in 3D</span></h1>
-  <a href="https://github.com/xenofex7/schattenwurf">Quellcode auf GitHub</a>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="20" cy="12" r="7" fill="var(--sun)"/><path d="M2 30 12 14l6 8 4-5 8 13z" fill="var(--acc)"/></svg>Schattenwurf <span>Sonne und Schatten in 3D</span></h1>
+  <div class="links">
+    <a href="https://github.com/xenofex7/schattenwurf">Quellcode auf GitHub</a>
+    <label for="theme">Design</label>
+    <select id="theme">
+      <option value="">Standard</option>
+      <option value="modern">Modern</option>
+      <option value="seventies">70er</option>
+      <option value="neon">Neon</option>
+      <option value="almanac">Altbacken</option>
+    </select>
+  </div>
 </header>
 
 <div class="wrap">
 <section class="panel" aria-label="Steuerung">
-  <div class="row">
+  <div class="row place">
     <div class="search">
       <p class="lbl"><label for="q">Adresse oder Ort</label></p>
       <input id="q" type="search" autocomplete="off" placeholder="z.B. Bundesplatz 3, Bern" role="combobox" aria-expanded="false" aria-controls="sugg">
@@ -41,7 +54,7 @@
     </div>
   </div>
 
-  <div class="row">
+  <div class="row date">
     <div>
       <p class="lbl">Datum</p>
       <div class="chips" id="presets">
@@ -81,7 +94,7 @@
     </div>
   </div>
 
-  <div class="row">
+  <div class="row when">
     <div class="time">
       <p class="lbl"><label for="t">Uhrzeit: <b id="tl">12:00</b></label></p>
       <div class="pins" id="pins"></div>
@@ -96,12 +109,17 @@
     <div><dt>Azimut</dt><dd id="sAz">–</dd></div>
     <div><dt>Sonnenhöhe</dt><dd id="sEl">–</dd></div>
     <div><dt>Taglänge</dt><dd id="sLen">–</dd></div>
-    <div title="Direkte Sonne am Messpunkt bei klarem Himmel, nach Abzug der Schatten von Bergen, Gebäuden und Bäumen"><dt>Sonnenstunden</dt><dd id="sSun">…</dd></div>
+    <div title="Direkte Sonne am Messpunkt bei klarem Himmel, nach Abzug der Schatten von Bergen, Gebäuden und Bäumen" class="sunstat"><dt>Sonnenstunden</dt><dd id="sSun">…</dd></div>
     <div id="here"><dt>Am Messpunkt</dt><dd><span class="dot" id="hDot"></span><span id="hTxt">–</span></dd></div>
     <div hidden><dt>Schatten durch</dt><dd id="sBy"></dd></div>
   </dl>
 </section>
 </div>
+
+<section class="hero" aria-label="Sonne am gewählten Tag">
+  <div class="leaf"><span id="leafMonth"></span><b id="leafDay"></b><span id="leafWeek"></span></div>
+  <div class="big"><p id="bigLabel"></p><p class="num" id="bigSun"></p><p class="state" id="bigState"></p></div>
+</section>
 
 <div class="mapbox">
   <div id="map"><div class="hint">Klick in die Karte setzt den Messpunkt (Garten, Terrasse, Dach)</div><div id="compass" role="img" aria-label="Windrose, zeigt die Himmelsrichtungen der Kartenansicht"></div><div id="msg">3D-Daten werden geladen …</div></div>
@@ -176,6 +194,8 @@
 </section>
 
 <p class="foot">3D-Daten: © <a href="https://www.swisstopo.admin.ch">swisstopo</a> (swissBUILDINGS3D, swissALTI3D, swissTLM3D, Landeskarte, SWISSIMAGE). Sonnenstand: NOAA-Algorithmus, Zeiten in Schweizer Ortszeit (MEZ/MESZ). Näherung, kein amtlicher Besonnungsnachweis. Open Source unter MIT-Lizenz.</p>
+
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
 <script type="module" src="src/app.js"></script>

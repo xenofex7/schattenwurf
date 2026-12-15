@@ -27,6 +27,7 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
 - **Year view** with minimum, median, average and maximum sun per day and the total for each month (clear sky),
   side by side with a second address.
 - Date presets (today, equinoxes, solstices), calendar, time slider and day animation.
+- Five looks to choose from: standard, modern, seventies, neon and old almanac.
 - Shareable links: location, date, time and comparison are kept in the URL.
 - Swiss address search (swisstopo SearchServer), Swiss local time (CET/CEST).
 
@@ -74,7 +75,8 @@ npm test
 ```
 index.html          markup
 favicon.svg         favicon and logo
-css/style.css       styles (light and dark)
+css/style.css       standard look (light and dark)
+css/themes.css      the other looks
 src/sun.js          sun position, sunrise/sunset, Swiss time zone
 src/horizon.js      terrain horizon profile and sun window
 src/diagram.js      sun path diagram (SVG)
@@ -83,6 +85,7 @@ src/calendar.js     date picker
 src/search.js       address search
 src/year.js         yearly statistics, table and chart
 src/compass.js      tilting compass rose on the map
+src/theme.js        look switcher
 src/app.js          Cesium scene, UI, shadow checks
 fonts/              Instrument Sans (self-hosted, OFL)
 test/               node:test unit tests
@@ -96,6 +99,8 @@ GitHub Actions runs the tests and deploys the page to GitHub Pages on every push
   national maps, SWISSIMAGE. Free geodata, used with attribution according to swisstopo's terms of use.
 - [CesiumJS](https://cesium.com/platform/cesiumjs/) (Apache 2.0), loaded from jsDelivr.
 - [Instrument Sans](https://github.com/Instrument/instrument-sans) (SIL Open Font License 1.1).
+- Archivo, Righteous, Outfit, Chakra Petch, Old Standard TT and UnifrakturCook (SIL Open Font License 1.1), loaded
+  from jsDelivr by the looks that use them.
 - Icons from [Lucide](https://lucide.dev) (ISC License), inlined as SVG.
 
 ## License

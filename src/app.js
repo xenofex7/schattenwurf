@@ -6,6 +6,7 @@ import { diagramSvg } from './diagram.js';
 import { initCalendar } from './calendar.js';
 import { initSearch } from './search.js';
 import { initCompass } from './compass.js';
+import { initTheme } from './theme.js';
 import { yearStats, yearRows, yearFoot, yearChart, clock, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
@@ -289,6 +290,7 @@ function setHere(s, by) {
   hereState = s;
   $('hDot').className = 'dot' + (s === 'sun' ? ' on' : '');
   $('hTxt').textContent = { night: 'Nacht', terrain: 'Bergschatten', objects: `Schatten: ${by?.kind}, ${by?.dist} m`, sun: 'Sonne' }[s] || '–';
+  $('bigState').textContent = `${hm(st.t)} Uhr, ${$('hTxt').textContent}`;
   drawDiagram();
 }
 
@@ -363,7 +365,7 @@ async function refreshCompare() {
 
 /* ---------- year view ---------- */
 let yearKey = null, years = {};
-const byKind = (by, format) => KINDS.filter(k => by[k]).map(k => `${PLURAL[k]} ${format(by[k])}`).join(', ');
+const byKind = (by, format) => KINDS.filter(k => by[k]).map(k => `${PLURAL[k]}\u00a0${format(by[k])}`).join(', ');
 const lossText = s => `${formatTotal(s.aboveTerrain)} über den Bergen` + (s.year.total < s.aboveTerrain ? `, minus ${byKind(s.by, formatTotal)}` : '');
 function drawYear() {
   if (st.view !== 'year') return;
@@ -433,16 +435,22 @@ function update() {
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
   $('sEl').textContent = `${sp.el.toFixed(1)}°`;
   $('sLen').textContent = dur(dt.len);
-  let shaded = [], sunText = '…', loss = '';
+  let shaded = [], sunText = '…', bigSun = '…', loss = '';
   let sunSpans = dt.rise == null ? [] : [[dt.rise, dt.set]];
   if (st.horizon) {
     const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon, 2, objectShade(st));
     sunSpans = w.spans; shaded = w.shaded;
     sunText = (st.shade ? '' : 'max. ') + dur(w.sun);
+    bigSun = clock(w.sun);
     loss = byKind(w.by, clock);
     $('sMt').textContent = w.first == null ? 'keine Sonne' : `${hm(w.first)}–${hm(w.last)}`;
   } else $('sMt').textContent = '…';
   $('sSun').textContent = sunText;
+  $('bigSun').textContent = bigSun;
+  $('bigLabel').textContent = `${st.shade ? 'Sonne' : 'Höchstens Sonne'} am ${st.d}. ${MONTHS[st.mo - 1]}`;
+  $('leafMonth').textContent = MONTHS[st.mo - 1];
+  $('leafDay').textContent = st.d;
+  $('leafWeek').textContent = `${new Date(st.y, st.mo - 1, st.d).toLocaleDateString('de-CH', { weekday: 'long' })}, ${st.y}`;
   $('sBy').textContent = loss;
   $('sBy').parentElement.hidden = !loss;
   const layers = [...shaded.map(([a, b]) => trackSpan(a, b, '--shade')), ...sunSpans.map(([a, b]) => trackSpan(a, b, '--sun'))];
@@ -601,6 +609,7 @@ initSearch({ input: $('cq'), list: $('csugg'), onPick: setCompare, onClear: () =
 /* ---------- start ---------- */
 $('q').value = st.label === 'Bundesplatz, Bern' ? '' : st.label;
 $('cq').value = st.compare?.label ?? '';
+initTheme($('theme'));
 showView();
 update(); drawProfile();
 setPoint(st.lon, st.lat, st.label, null, true);
