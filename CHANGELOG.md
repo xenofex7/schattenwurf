@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-15
+
+### Added
+- The time slider now marks the hours when the sun is hidden behind the mountains, so you can see at a glance when your spot is in shade
+- New built-in calendar for picking a date
+- New "Today" button that takes you straight back to the current date
+
 ## [1.0.2] - 2026-12-14
 
 ### Added
