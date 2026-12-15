@@ -73,22 +73,23 @@ export function sunAboveHorizon(profile, sp) {
 
 /**
  * When does the sun clear the terrain on a given day?
- * @returns {{first:number|null, last:number|null, minutes:number}} local minutes of first/last sun and total
- *   minutes of sun above the skyline (terrain only, buildings not included)
+ * @returns {{first:number|null, last:number|null, minutes:number, spans:[number, number][]}} local minutes of
+ *   first/last sun, total minutes and time spans of sun above the skyline (terrain only, buildings not included)
  */
 export function sunWindow(profile, y, mo, d, lat, lon, step = 2) {
   const dt = dayTimes(y, mo, d, lat, lon);
-  if (dt.rise == null) return { first: null, last: null, minutes: 0 };
-  let first = null, last = null, minutes = 0;
+  if (dt.rise == null) return { first: null, last: null, minutes: 0, spans: [] };
+  const spans = [];
+  let minutes = 0;
   const a = Math.max(0, Math.floor(dt.rise) - 30), b = Math.min(1440, Math.ceil(dt.set) + 30);
   for (let m = a; m < b; m += step) {
     if (sunAboveHorizon(profile, sunPos(toUtc(y, mo, d, m + step / 2), lat, lon))) {
-      if (first == null) first = m;
-      last = m + step;
+      const open = spans.at(-1);
+      if (open && open[1] === m) open[1] = m + step; else spans.push([m, m + step]);
       minutes += step;
     }
   }
-  return { first, last, minutes };
+  return { first: spans[0]?.[0] ?? null, last: spans.at(-1)?.[1] ?? null, minutes, spans };
 }
 
 /**

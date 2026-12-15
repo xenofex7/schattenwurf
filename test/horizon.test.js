@@ -82,3 +82,13 @@ test('a high ridge to the south keeps the point in shade on 21 December', () => 
   assert.equal(w.first, null);
   assert.equal(w.minutes, 0);
 });
+
+test('a peak in the south splits the sun into 2 spans', () => {
+  const peak = { step: 2, el: new Float32Array(180).map((_, i) => (i * 2 > 170 && i * 2 < 190 ? 40 : 0)) };
+  const w = sunWindow(peak, 2026, 12, 21, 46.9465, 7.444);
+  assert.equal(w.spans.length, 2);
+  assert.ok(w.spans[1][0] - w.spans[0][1] > 60, 'gap longer than 1 h');
+  assert.equal(w.first, w.spans[0][0]);
+  assert.equal(w.last, w.spans[1][1]);
+  assert.equal(w.minutes, w.spans.reduce((sum, [a, b]) => sum + b - a, 0));
+});

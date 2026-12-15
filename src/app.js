@@ -20,6 +20,7 @@ const URLS = {
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const EYE = 1.5;           // observer height above ground or roof, metres
 const PROFILE_STEP = 10;   // minutes between checks in the day profile
+const THUMB = 24;
 const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
 const msg = t => { $('msg').textContent = t || ''; };
 
@@ -262,6 +263,8 @@ async function refreshHorizon() {
 }
 
 /* ---------- UI update ---------- */
+const trackPos = m => `calc(${THUMB / 2}px + (100% - ${THUMB}px) * ${m / $('t').max})`;
+const trackSpan = (a, b, color) => `linear-gradient(90deg,transparent ${trackPos(a)},var(${color}) ${trackPos(a)},var(${color}) ${trackPos(b)},transparent ${trackPos(b)})`;
 function update() {
   const utc = toUtc(st.y, st.mo, st.d, st.t);
   const sp = sunPos(utc, st.lat, st.lon);
@@ -277,13 +280,16 @@ function update() {
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
   $('sEl').textContent = `${sp.el.toFixed(1)}°`;
   $('sLen').textContent = dur(dt.len);
+  let sunSpans = dt.rise == null ? [] : [[dt.rise, dt.set]];
   if (st.horizon) {
     const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon);
+    sunSpans = w.spans;
     $('sMt').textContent = w.first == null ? 'keine Sonne' : `${hm(w.first)}–${hm(w.last)}`;
     $('sMt').title = w.first == null ? '' : `${dur(w.minutes)} Sonne über dem Geländehorizont`;
   } else $('sMt').textContent = '…';
-  const r = dt.rise == null ? 50 : dt.rise / 14.4, s = dt.set == null ? 50 : dt.set / 14.4;
-  $('t').style.setProperty('--trk', `linear-gradient(90deg,var(--night) ${r}%,var(--sun) ${r}%,var(--sun) ${s}%,var(--night) ${s}%)`);
+  const layers = sunSpans.map(([a, b]) => trackSpan(a, b, '--sun'));
+  if (dt.rise != null) layers.push(trackSpan(dt.rise, dt.set, '--terrain'));
+  $('t').style.setProperty('--trk', [...layers, 'var(--night)'].join(','));
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
   if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); requestAnimationFrame(checkHere); }
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
