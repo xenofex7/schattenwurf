@@ -112,6 +112,17 @@ select { font: inherit; font-size: 16px; min-height: 44px; appearance: none; pad
 #msg:empty { display: none }
 .hint { position: absolute; left: 16px; top: 16px; z-index: 5; background: rgb(255 255 255/.88); color: #1d2a22; padding: 6px 10px; font-size: 13px }
 
+#compass { position: absolute; right: 12px; top: 12px; z-index: 5; width: 112px; height: 112px; pointer-events: none }
+#compass svg { display: block; filter: drop-shadow(0 2px 3px rgb(0 0 0/.35)) }
+#compass .disc { fill: #fff }
+#compass .rim { fill: #b9bfb6 }
+#compass .lit { fill: #5f7568 }
+#compass .dim { fill: #1f3a2c }
+#compass .north.lit { fill: #e2574c }
+#compass .north.dim { fill: #a82a22 }
+#compass text { font-size: 14px; font-weight: 700; text-anchor: middle; dominant-baseline: central; fill: #1d2a22; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke }
+#compass text.north { fill: #a82a22 }
+
 /* ---------- day profile + diagram ---------- */
 .prof { max-width: 1400px; margin: 0 auto; padding: 0 max(2vw, 12px) 32px }
 .prof .in { background: var(--panel); border: 1px solid var(--line); border-top: 0; padding: 16px 24px 20px; display: grid; gap: 10px }
@@ -181,4 +192,4 @@ select { font: inherit; font-size: 16px; min-height: 44px; appearance: none; pad
 
 .foot { max-width: 1400px; margin: 0 auto; padding: 0 max(2vw, 12px) 32px; font-size: 13px; color: var(--muted) }
 .foot a { color: inherit }
-@media (max-width: 600px) { .panel { padding: 16px } .prof .in { padding: 14px 16px } .stats dd { font-size: 17px } .hint { display: none } }
+@media (max-width: 600px) { .panel { padding: 16px } .prof .in { padding: 14px 16px } .stats dd { font-size: 17px } .hint { display: none } #compass { width: 88px; height: 88px } }

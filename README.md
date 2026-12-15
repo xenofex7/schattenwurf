@@ -82,6 +82,7 @@ src/shade.js        shade of buildings and trees along the sun's path
 src/calendar.js     date picker
 src/search.js       address search
 src/year.js         yearly statistics, table and chart
+src/compass.js      tilting compass rose on the map
 src/app.js          Cesium scene, UI, shadow checks
 fonts/              Instrument Sans (self-hosted, OFL)
 test/               node:test unit tests

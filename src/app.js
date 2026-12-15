@@ -5,6 +5,7 @@ import { KINDS, addShade, emptyShade, shadeAt, shadeCells } from './shade.js';
 import { diagramSvg } from './diagram.js';
 import { initCalendar } from './calendar.js';
 import { initSearch } from './search.js';
+import { initCompass } from './compass.js';
 import { yearStats, yearRows, yearFoot, yearChart, clock, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
@@ -103,6 +104,8 @@ if (viewer) {
       heightReference: C.HeightReference.CLAMP_TO_GROUND, disableDepthTestDistance: Number.POSITIVE_INFINITY
     }
   });
+
+  initCompass($('compass'), viewer);
 
   const handler = new C.ScreenSpaceEventHandler(scene.canvas);
   handler.setInputAction(ev => {
