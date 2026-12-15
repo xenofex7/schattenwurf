@@ -378,8 +378,6 @@ function update() {
   for (const b of document.querySelectorAll('#presets [data-md]')) b.setAttribute('aria-pressed', b.dataset.md === `${pad(st.mo)}-${pad(st.d)}`);
   const td = today();
   $('today').setAttribute('aria-pressed', st.y === td.y && st.mo === td.mo && st.d === td.d);
-  $('sRise').textContent = dt.rise == null ? '–' : hm(dt.rise);
-  $('sSet').textContent = dt.set == null ? '–' : hm(dt.set);
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
   $('sEl').textContent = `${sp.el.toFixed(1)}°`;
   $('sLen').textContent = dur(dt.len);
@@ -388,8 +386,8 @@ function update() {
     const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon);
     sunSpans = w.spans;
     $('sMt').textContent = w.first == null ? 'keine Sonne' : `${hm(w.first)}–${hm(w.last)}`;
-    $('sMt').title = w.first == null ? '' : `${dur(w.minutes)} Sonne über dem Geländehorizont`;
-  } else $('sMt').textContent = '…';
+    $('sSun').textContent = dur(w.minutes);
+  } else $('sMt').textContent = $('sSun').textContent = '…';
   const layers = sunSpans.map(([a, b]) => trackSpan(a, b, '--sun'));
   if (dt.rise != null) layers.push(trackSpan(dt.rise, dt.set, '--terrain'));
   drawPins(dt, sunSpans);
