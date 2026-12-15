@@ -22,6 +22,8 @@ const EYE = 1.5;           // observer height above ground or roof, metres
 const PIN_MIN_GAP = 5;
 const PROFILE_STEP = 10;   // minutes between checks in the day profile
 const THUMB = 24;
+const TERRAIN_TOLERANCE = 1;
+const TERRAIN_MAX_FRAMES = 600;
 const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
 const msg = t => { $('msg').textContent = t || ''; };
 
@@ -164,30 +166,50 @@ async function setPoint(lon, lat, label, h, fly) {
 }
 
 /* ---------- heights ---------- */
-async function groundHeight() {
-  if (st.ground != null) return st.ground;
+async function terrainHeight(lon, lat) {
   const tp = await ready.terrain;
   if (!tp) return NaN;
-  const [c] = await C.sampleTerrain(tp, 17, [C.Cartographic.fromDegrees(st.lon, st.lat)]);
-  st.ground = Number.isFinite(c.height) ? c.height : NaN;
-  return st.ground;
+  const [c] = await C.sampleTerrain(tp, 17, [C.Cartographic.fromDegrees(lon, lat)]);
+  return Number.isFinite(c.height) ? c.height : NaN;
+}
+const isCurrent = (lon, lat) => st.lon === lon && st.lat === lat;
+async function groundHeight() {
+  if (st.ground != null) return st.ground;
+  const { lon, lat } = st;
+  const ground = await terrainHeight(lon, lat);
+  if (isCurrent(lon, lat)) st.ground = ground;
+  return ground;
 }
 
+function renderedTerrainMatches(place, ground) {
+  return new Promise(resolve => {
+    let frames = 0;
+    const off = scene.postRender.addEventListener(() => {
+      const ok = Math.abs(scene.globe.getHeight(place) - ground) < TERRAIN_TOLERANCE;
+      if (ok || ++frames > TERRAIN_MAX_FRAMES) { off(); resolve(ok); }
+    });
+  });
+}
+
+async function measureHeight(lon, lat) {
+  const ground = await terrainHeight(lon, lat);
+  if (!Number.isFinite(ground)) return 0;
+  await ready.tiles;
+  const place = C.Cartographic.fromDegrees(lon, lat);
+  if (!scene.sampleHeightSupported || !await renderedTerrainMatches(place, ground)) return ground;
+  const [top] = await scene.sampleHeightMostDetailed([place.clone()], [marker]);
+  return top.height - ground > TERRAIN_TOLERANCE ? top.height : ground;
+}
+
+let heightJob = null;
 /** Height of the measuring point: top of a building if the point is on one, otherwise the ground. */
 async function pointHeight() {
   if (st.h != null) return st.h;
-  let surface = NaN, ground = NaN;
-  try {
-    await ready.tiles;
-    if (scene.sampleHeightSupported) {
-      const [c] = await scene.sampleHeightMostDetailed([C.Cartographic.fromDegrees(st.lon, st.lat)], [marker]);
-      if (c && Number.isFinite(c.height)) surface = c.height;
-    }
-  } catch (e) { /* fall back to terrain */ }
-  try { ground = await groundHeight(); } catch (e) {}
-  const best = Math.max(...[surface, ground].filter(Number.isFinite));
-  st.h = Number.isFinite(best) ? best : 0;
-  return st.h;
+  const { lon, lat } = st;
+  if (heightJob?.lon !== lon || heightJob.lat !== lat) heightJob = { lon, lat, height: measureHeight(lon, lat).catch(() => 0) };
+  const h = await heightJob.height;
+  if (isCurrent(lon, lat)) st.h = h;
+  return h;
 }
 
 /* ---------- shadow checks ---------- */
