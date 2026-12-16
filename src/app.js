@@ -36,6 +36,7 @@ const msg = t => { $('msg').textContent = t || ''; };
 
 /* ---------- state ---------- */
 const today = () => { const n = new Date(); return { y: n.getFullYear(), mo: n.getMonth() + 1, d: n.getDate() }; };
+const minuteNow = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 const st = {
   lat: 46.94650, lon: 7.44400, h: null, ground: null, label: 'Bundesplatz, Bern',
   ...today(), t: 720,
@@ -572,7 +573,7 @@ $('presets').addEventListener('click', e => {
   const md = e.target.dataset && e.target.dataset.md; if (!md) return;
   const [m, d] = md.split('-').map(Number); setDate({ mo: m, d });
 });
-$('today').addEventListener('click', () => setDate(today()));
+$('today').addEventListener('click', () => { stopPlay(); setDate({ ...today(), t: minuteNow() }); });
 initCalendar({ button: $('dBtn'), popup: $('cal'), months: MONTHS, selected: () => ({ y: st.y, mo: st.mo, d: st.d }), today, onPick: setDate });
 for (const tab of document.querySelectorAll('[role=tab]')) {
   tab.addEventListener('click', () => { st.view = tab.dataset.view; showView(); saveUrl(); });
