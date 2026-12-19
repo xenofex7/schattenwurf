@@ -9,7 +9,7 @@ import { initCompass } from './compass.js';
 import { initSky } from './sky.js';
 import { initFavorites } from './favorites.js';
 import { initTheme } from './theme.js';
-import { yearStats, yearRows, yearFoot, yearChart, clock, formatTotal, formatDiff } from './year.js';
+import { yearStats, yearRows, yearFoot, yearChart, clock, grouped, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
 const C = window.Cesium;
@@ -226,8 +226,11 @@ async function pointHeight() {
   const { lon, lat } = st;
   if (heightJob?.lon !== lon || heightJob.lat !== lat) heightJob = { lon, lat, height: measureHeight(lon, lat).catch(() => 0) };
   const h = await heightJob.height;
-  if (isCurrent(lon, lat)) st.h = h;
+  if (isCurrent(lon, lat)) { st.h = h; showHeight(); }
   return h;
+}
+function showHeight() {
+  $('sAlt').textContent = st.h == null ? '…' : st.h ? `${grouped(Math.round(st.h))} m ü. M.` : 'unbekannt';
 }
 
 /* ---------- shadow checks ---------- */
@@ -439,6 +442,7 @@ function update() {
   $('sAz').textContent = `${Math.round(sp.az)}° ${compass(sp.az)}`;
   $('sEl').textContent = `${sp.el.toFixed(1)}°`;
   $('sLen').textContent = dur(dt.len);
+  showHeight();
   let shaded = [], sunText = '…', bigSun = '…', loss = '';
   let sunSpans = dt.rise == null ? [] : [[dt.rise, dt.set]];
   if (st.horizon) {

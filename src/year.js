@@ -4,7 +4,7 @@ import { daysInMonth } from './calendar.js';
 
 const AXIS_STEP = 100;
 const toHours = min => Math.round(min / 60);
-const grouped = h => String(h).replace(/\B(?=(\d{3})+$)/g, "'");
+export const grouped = h => String(h).replace(/\B(?=(\d{3})+$)/g, "'");
 export const clock = min => `${Math.floor(Math.round(min) / 60)}:${pad(Math.round(min) % 60)}`;
 
 export const formatTotal = min => `${grouped(toHours(min))} h`;

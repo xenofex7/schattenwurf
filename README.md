@@ -28,6 +28,7 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
   side by side with a second address.
 - **Sun path in the sky.** Look up in the 3D view (Shift + drag down) and the sun's course for the selected day is drawn as a line.
 - Favourite spots under a name of your choice, stored only in your browser.
+- Elevation of the chosen point in metres above sea level.
 - Date presets (today, equinoxes, solstices), calendar, time slider and day animation.
 - Five looks to choose from: standard, modern, seventies, neon and old almanac.
 - Shareable links: location, date, time and comparison are kept in the URL.
