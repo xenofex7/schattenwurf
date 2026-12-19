@@ -6,6 +6,7 @@ import { diagramSvg } from './diagram.js';
 import { initCalendar } from './calendar.js';
 import { initSearch } from './search.js';
 import { initCompass } from './compass.js';
+import { initSky } from './sky.js';
 import { initTheme } from './theme.js';
 import { yearStats, yearRows, yearFoot, yearChart, clock, formatTotal, formatDiff } from './year.js';
 
@@ -52,7 +53,7 @@ try {
 } catch (e) { /* ignore malformed links */ }
 
 /* ---------- viewer ---------- */
-let viewer, scene, terrain, marker, rose, trees = null, daylight = 1;
+let viewer, scene, terrain, marker, rose, sky, trees = null, daylight = 1;
 const SUN_INTENSITY = 2;
 const ready = {};
 if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
@@ -108,6 +109,7 @@ if (viewer) {
   });
 
   rose = initCompass($('compass'), viewer);
+  sky = initSky(C, viewer);
 
   const handler = new C.ScreenSpaceEventHandler(scene.canvas);
   handler.setInputAction(ev => {
@@ -459,7 +461,12 @@ function update() {
   drawPins(dt, sunSpans, sunText);
   $('t').style.setProperty('--trk', [...layers, 'var(--night)'].join(','));
   $('pTitle').textContent = `Besonnung am Messpunkt, ${st.d}. ${MONTHS[st.mo - 1]} ${st.y}`;
-  if (viewer) { viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc)); setDaylight(sp); rose.setSun(sunPath(st.y, st.mo, st.d, st.lat, st.lon, 5), sp); requestAnimationFrame(checkHere); }
+  if (viewer) {
+    const path = sunPath(st.y, st.mo, st.d, st.lat, st.lon, 5);
+    viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc));
+    setDaylight(sp); rose.setSun(path, sp); sky.setPath(path, st);
+    requestAnimationFrame(checkHere);
+  }
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
   drawDiagram();
   drawYear();

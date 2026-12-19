@@ -26,6 +26,7 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
   point, showing what blocks the sun and for how long.
 - **Year view** with minimum, median, average and maximum sun per day and the total for each month (clear sky),
   side by side with a second address.
+- **Sun path in the sky.** Look up in the 3D view (Shift + drag down) and the sun's course for the selected day is drawn as a line.
 - Date presets (today, equinoxes, solstices), calendar, time slider and day animation.
 - Five looks to choose from: standard, modern, seventies, neon and old almanac.
 - Shareable links: location, date, time and comparison are kept in the URL.
@@ -85,6 +86,7 @@ src/calendar.js     date picker
 src/search.js       address search
 src/year.js         yearly statistics, table and chart
 src/compass.js      tilting compass rose on the map
+src/sky.js          sun path as a line in the sky
 src/theme.js        look switcher
 src/app.js          Cesium scene, UI, shadow checks
 fonts/              Instrument Sans (self-hosted, OFL)
