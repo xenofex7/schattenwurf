@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-19
+
+### Added
+- The sun's path across the day is now drawn as a line in the sky of the 3D view
+- The compass rose now shows the sun's path and its current position
+- Favorite places can be saved and are remembered in your browser for your next visit
+- The stats row now shows the elevation of the measuring point
+
+### Changed
+- Jumping back to today now also sets the clock to the current time
+
 ## [1.2.0] - 2026-12-15
 
 ### Added
