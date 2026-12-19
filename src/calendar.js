@@ -1,3 +1,5 @@
+import { initPopup } from './popup.js';
+
 export const daysInMonth = (y, mo) => new Date(Date.UTC(y, mo, 0)).getUTCDate();
 const weekday = date => (new Date(Date.UTC(date.y, date.mo - 1, date.d)).getUTCDay() + 6) % 7;
 
@@ -60,24 +62,9 @@ export function initCalendar({ button, popup, months, selected, today, onPick })
 
   const focusDay = () => body.querySelector('[tabindex="0"]').focus();
 
-  function open() {
-    cursor = selected();
-    render();
-    popup.hidden = false;
-    popup.style.left = '0';
-    const overflow = popup.getBoundingClientRect().right - (document.documentElement.clientWidth - 12);
-    popup.style.left = `${-Math.max(0, overflow)}px`;
-    button.setAttribute('aria-expanded', 'true');
-    popup.scrollIntoView({ block: 'nearest' });
-    focusDay();
-  }
-
-  function close() {
-    popup.hidden = true;
-    button.setAttribute('aria-expanded', 'false');
-  }
-
-  button.addEventListener('click', () => popup.hidden ? open() : close());
+  const { close } = initPopup({
+    button, popup, focus: focusDay, render: () => { cursor = selected(); render(); }
+  });
   for (const b of popup.querySelectorAll('[data-months]')) {
     b.addEventListener('click', () => { cursor = addMonths(cursor, Number(b.dataset.months)); render(); });
   }
@@ -89,13 +76,4 @@ export function initCalendar({ button, popup, months, selected, today, onPick })
     render();
     focusDay();
   });
-  popup.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { close(); button.focus(); }
-  });
-  popup.addEventListener('focusout', e => {
-    if (e.relatedTarget && e.relatedTarget !== button && !popup.contains(e.relatedTarget)) close();
-  });
-  document.addEventListener('pointerdown', e => {
-    if (!popup.hidden && !popup.contains(e.target) && !button.contains(e.target)) close();
-  }, true);
 }

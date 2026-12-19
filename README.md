@@ -27,6 +27,7 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
 - **Year view** with minimum, median, average and maximum sun per day and the total for each month (clear sky),
   side by side with a second address.
 - **Sun path in the sky.** Look up in the 3D view (Shift + drag down) and the sun's course for the selected day is drawn as a line.
+- Favourite spots under a name of your choice, stored only in your browser.
 - Date presets (today, equinoxes, solstices), calendar, time slider and day animation.
 - Five looks to choose from: standard, modern, seventies, neon and old almanac.
 - Shareable links: location, date, time and comparison are kept in the URL.
@@ -83,6 +84,8 @@ src/horizon.js      terrain horizon profile and sun window
 src/diagram.js      sun path diagram (SVG)
 src/shade.js        shade of buildings and trees along the sun's path
 src/calendar.js     date picker
+src/favorites.js    favourite spots in the browser's local storage
+src/popup.js        opening and closing of popups
 src/search.js       address search
 src/year.js         yearly statistics, table and chart
 src/compass.js      tilting compass rose on the map

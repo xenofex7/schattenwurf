@@ -7,6 +7,7 @@ import { initCalendar } from './calendar.js';
 import { initSearch } from './search.js';
 import { initCompass } from './compass.js';
 import { initSky } from './sky.js';
+import { initFavorites } from './favorites.js';
 import { initTheme } from './theme.js';
 import { yearStats, yearRows, yearFoot, yearChart, clock, formatTotal, formatDiff } from './year.js';
 
@@ -467,6 +468,7 @@ function update() {
     setDaylight(sp); rose.setSun(path, sp); sky.setPath(path, st);
     requestAnimationFrame(checkHere);
   }
+  favorites.refresh();
   const nw = $('bar').querySelector('.now'); if (nw) nw.style.left = (st.t / 14.4) + '%';
   drawDiagram();
   drawYear();
@@ -613,6 +615,14 @@ $('share').addEventListener('click', async e => {
 const searchFailed = () => msg('Adresssuche nicht erreichbar.');
 initSearch({ input: $('q'), list: $('sugg'), onPick: r => setPoint(r.lon, r.lat, r.label, null, true), onError: searchFailed });
 initSearch({ input: $('cq'), list: $('csugg'), onPick: setCompare, onClear: () => setCompare(null), onError: searchFailed });
+
+/* ---------- favorites ---------- */
+const favorites = initFavorites({
+  button: $('favBtn'), popup: $('favs'),
+  current: () => ({ lat: st.lat, lon: st.lon, h: st.h || null, label: st.label }),
+  onSave: label => { st.label = label; update(); saveUrl(); },
+  onPick: f => { $('q').value = f.label; setPoint(f.lon, f.lat, f.label, f.h, true); }
+});
 
 /* ---------- start ---------- */
 $('q').value = st.label === 'Bundesplatz, Bern' ? '' : st.label;

@@ -47,6 +47,23 @@
     </div>
     <div class="chips">
       <button class="chip" id="trees" aria-pressed="true">Bäume</button>
+      <span class="favpick">
+        <button class="btn icon" id="favBtn" type="button" aria-label="Favoriten" title="Favoriten" aria-haspopup="dialog" aria-expanded="false" aria-controls="favs">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+        </button>
+        <div class="favs" id="favs" role="dialog" aria-label="Favoriten" hidden>
+          <form>
+            <div class="search">
+              <p class="lbl"><label for="favName">Messpunkt speichern als</label></p>
+              <input id="favName" type="text" autocomplete="off" maxlength="80" required>
+            </div>
+            <button class="btn pri">Speichern</button>
+          </form>
+          <p class="none">Noch keine Favoriten. Sie werden nur in diesem Browser gespeichert.</p>
+          <ul></ul>
+          <template><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></template>
+        </div>
+      </span>
       <button class="btn icon" id="share" aria-label="Link kopieren" title="Link kopieren">
         <svg class="i-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
         <svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>

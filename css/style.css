@@ -58,10 +58,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .chip[aria-pressed=true], .chip[aria-selected=true], .btn.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink) }
 .btn.pri { font-weight: 600 }
 .btn:disabled { opacity: .7; cursor: progress }
-.datepick { position: relative; display: inline-flex }
+.datepick, .favpick { position: relative; display: inline-flex }
 .datepick .btn { display: inline-flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums }
 .datepick svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
-.cal { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 4px; padding: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0/.15) }
+.cal, .favs { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 4px; padding: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0/.15) }
 .cal-head { display: flex; align-items: center }
 .cal-title { flex: 1; text-align: center; font-weight: 600; white-space: nowrap }
 .cal table { border-collapse: collapse }
@@ -72,12 +72,27 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inst
 .cal button:hover { background: var(--bg) }
 .cal button[aria-current=date] { border-color: var(--acc); font-weight: 600 }
 .cal button[aria-pressed=true] { background: var(--acc); color: var(--acc-ink) }
+.favs { width: min(360px, calc(100vw - 24px)) }
+.favs form { display: flex; align-items: flex-end; gap: 8px }
+.favs .search { flex: 1 }
+.favs .btn { flex: none }
+.favs .none { margin: 12px 0 0; font-size: 14px; color: var(--muted) }
+.favs ul { max-height: 280px; margin: 12px 0 0; padding: 0; list-style: none; overflow: auto }
+.favs ul:empty { display: none }
+.favs li { display: flex }
+.favs li button { min-height: 44px; padding: 8px 12px; font: inherit; border: 0; background: none; color: var(--ink); cursor: pointer }
+.favs li button:hover { background: var(--bg) }
+.favs li button:focus-visible { outline-offset: -3px }
+.favs .go { flex: 1; text-align: left; overflow-wrap: anywhere }
+.favs .go[aria-current] { font-weight: 600 }
+.favs li svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
 .mday { display: grid; place-items: center; width: 20px; min-height: 44px; padding: 0; margin: 0 -2px; border: 0; background: none; cursor: pointer }
 .mday::before { content: ""; width: 8px; height: 8px; background: var(--muted); opacity: .55 }
 .mday:hover::before { opacity: 1 }
 .mday[aria-pressed=true]::before { width: 12px; height: 12px; background: var(--acc); opacity: 1 }
 .btn.icon { display: grid; place-items: center; width: 44px; padding: 0 }
 .btn.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.btn.icon.saved svg { fill: var(--sun) }
 .btn.icon .i-check, .btn.icon.done .i-share { display: none }
 .btn.icon.done .i-check { display: block }
 select { font: inherit; font-size: 16px; min-height: 44px; appearance: none; padding: 6px 36px 6px 12px; border: 1px solid var(--line); color: var(--ink); background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868d84' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center / 18px no-repeat }
