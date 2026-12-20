@@ -1,6 +1,6 @@
 {
   "name": "schattenwurf",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Sun position, terrain horizon and building shadows for any point in Switzerland, in 3D.",
   "private": true,
   "type": "module",

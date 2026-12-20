@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-20
+
+### Added
+- The sun now appears as a dot on its path across the sky, so you can see at a glance where it is at the selected time
+
 ## [1.2.1] - 2026-12-19
 
 ### Added
