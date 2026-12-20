@@ -26,7 +26,8 @@ geodata services of [swisstopo](https://www.swisstopo.admin.ch).
   point, showing what blocks the sun and for how long.
 - **Year view** with minimum, median, average and maximum sun per day and the total for each month (clear sky),
   side by side with a second address.
-- **Sun path in the sky.** Look up in the 3D view (Shift + drag down) and the sun's course for the selected day is drawn as a line.
+- **Sun path in the sky.** Look up in the 3D view (Shift + drag down) and the sun's course for the selected day is drawn as a line,
+  with a dot marking the sun at the selected time.
 - Favourite spots under a name of your choice, stored only in your browser.
 - Elevation of the chosen point in metres above sea level.
 - Date presets (today, equinoxes, solstices), calendar, time slider and day animation.

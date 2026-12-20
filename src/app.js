@@ -114,7 +114,7 @@ if (viewer) {
 
   const handler = new C.ScreenSpaceEventHandler(scene.canvas);
   handler.setInputAction(ev => {
-    if (!scene.pickPositionSupported) return;
+    if (!scene.pickPositionSupported || scene.pick(ev.position)?.collection === sky.sunLayer) return;
     const p = scene.pickPosition(ev.position);
     if (!C.defined(p)) return;
     const c = C.Cartographic.fromCartesian(p);
@@ -198,11 +198,11 @@ async function groundHeight() {
 }
 
 function pickObject(ray, exclude) {
-  scene.globe.show = false;
+  scene.globe.show = sky.sunLayer.show = false;
   try {
     const hit = scene.pickFromRay(ray, exclude, PICK_WIDTH);
     return hit?.object && hit.position ? hit : null;
-  } finally { scene.globe.show = true; }
+  } finally { scene.globe.show = sky.sunLayer.show = true; }
 }
 const loadTilesAlong = (ray, exclude) => scene.pickFromRayMostDetailed(ray, exclude, PICK_WIDTH);
 const objectsReady = () => Promise.all([ready.tiles, ready.structures, ready.trees]);
@@ -469,7 +469,7 @@ function update() {
   if (viewer) {
     const path = sunPath(st.y, st.mo, st.d, st.lat, st.lon, 5);
     viewer.clock.currentTime = C.JulianDate.fromDate(new Date(utc));
-    setDaylight(sp); rose.setSun(path, sp); sky.setPath(path, st);
+    setDaylight(sp); rose.setSun(path, sp); sky.setSun(path, sp, st);
     requestAnimationFrame(checkHere);
   }
   favorites.refresh();
