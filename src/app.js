@@ -64,7 +64,7 @@ let viewer, scene, terrain, marker, rose, sky, trees = null, daylight = 1;
 const SUN_INTENSITY = 2;
 const lostOrigins = new Set();
 const openTileset = (url, options) => loadTileset(C, url, options, origin => lostOrigins.add(String(origin)));
-const ready = {};
+const ready = {}, missing = { buildings: false, structures: false };
 if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
 else {
   loadTreesLazily(C);
@@ -107,10 +107,11 @@ if (viewer) {
         return scene.primitives.add(ts);
       } catch (e) { /* try the next release */ }
     }
+    missing.buildings = true;
     msg('3D-Gebäude nicht erreichbar.');
   })();
   ready.structures = openTileset(URLS.tlm, { maximumScreenSpaceError: 8 })
-    .then(ts => { ts.shadows = C.ShadowMode.ENABLED; scene.primitives.add(ts); }).catch(() => {});
+    .then(ts => { ts.shadows = C.ShadowMode.ENABLED; scene.primitives.add(ts); }).catch(() => { missing.structures = true; });
   ready.trees = setTrees($('trees').getAttribute('aria-pressed') === 'true');
   Promise.all([ready.terrain, ready.tiles]).then(() => { if ($('msg').textContent.startsWith('3D-Daten')) msg(''); });
 
@@ -244,6 +245,7 @@ async function loadTilesAlong(ray, exclude) {
   return !lostOrigins.has(origin);
 }
 const objectsReady = () => Promise.all([ready.tiles, ready.structures, ready.trees]);
+const treesMissing = () => !trees && $('trees').getAttribute('aria-pressed') === 'true';
 
 async function measureHeight(lon, lat) {
   const ground = await terrainHeight(lon, lat);
@@ -254,7 +256,7 @@ async function measureHeight(lon, lat) {
   const ray = new C.Ray(above, down), exclude = trees ? [marker, trees] : [marker];
   const complete = await loadTilesAlong(ray, exclude);
   const hit = pickObject(ray, exclude);
-  return { height: hit ? Math.max(ground, C.Cartographic.fromCartesian(hit.position).height) : ground, complete };
+  return { height: hit ? Math.max(ground, C.Cartographic.fromCartesian(hit.position).height) : ground, complete: complete && !missing.buildings };
 }
 
 let heightJob = null;
@@ -294,7 +296,7 @@ async function computeShade(place, h, { isStale, onProgress }) {
   const cells = shadeCells(place.horizon, place.lat), shade = emptyShade(place.lat);
   const stride = Math.max(1, Math.round(cells.length / WARM_UP_RAYS));
   const complete = await Promise.all(cells.filter((_, i) => i % stride === 0).map(c => loadTilesAlong(sunRay(place, h, c), [marker])));
-  shade.incomplete = complete.includes(false);
+  shade.incomplete = missing.buildings || missing.structures || treesMissing() || complete.includes(false);
   for (let i = 0; i < cells.length;) {
     if (isStale()) return null;
     for (const end = performance.now() + SHADE_FRAME_MS; i < cells.length && performance.now() < end; i++) {
