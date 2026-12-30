@@ -9,6 +9,7 @@ import { initCompass } from './compass.js';
 import { initSky } from './sky.js';
 import { initFavorites } from './favorites.js';
 import { initTheme } from './theme.js';
+import { loadTreesLazily } from './tiles.js';
 import { yearStats, yearRows, yearFoot, yearChart, clock, grouped, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
@@ -31,7 +32,9 @@ const THUMB = 12;
 const PROBE_HEIGHT = 150;
 const PICK_WIDTH = 0.2;
 const WARM_UP_RAYS = 100;
+const RAY_LENGTH = 5000;
 const SHADE_FRAME_MS = 40;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 const PLURAL = { 'Gebäude': 'Gebäude', Baum: 'Bäume', Bauwerk: 'Bauwerke' };
 const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
 const msg = t => { $('msg').textContent = t || ''; };
@@ -59,17 +62,22 @@ const SUN_INTENSITY = 2;
 const ready = {};
 if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
 else {
+  loadTreesLazily(C);
   try {
     viewer = new C.Viewer('map', {
       baseLayer: false, animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
       homeButton: false, sceneModePicker: false, navigationHelpButton: false, fullscreenButton: true,
-      infoBox: false, selectionIndicator: false, shadows: true, terrainShadows: C.ShadowMode.RECEIVE_ONLY
+      infoBox: false, selectionIndicator: false, requestRenderMode: true, shadows: true, terrainShadows: C.ShadowMode.RECEIVE_ONLY
     });
   } catch (e) { msg('3D-Ansicht nicht möglich: Der Browser unterstützt kein WebGL.'); }
 }
 if (viewer) {
   scene = viewer.scene;
   viewer.clock.shouldAnimate = false;
+  scene.canvas.style.imageRendering = 'auto';
+  scene.canvas.addEventListener('webglcontextlost', stopView);
+  scene.preUpdate.addEventListener(restoreCamera);
+  scene._picking._pickOffscreenView.camera.frustum.far = RAY_LENGTH;
   scene.globe.enableLighting = true;
   scene.globe.depthTestAgainstTerrain = true;
   scene.globe.baseColor = C.Color.fromCssColorString('#d6d0c2');
@@ -78,7 +86,7 @@ if (viewer) {
     orientation: { heading: 0, pitch: rad(-40), roll: 0 }
   });
   const sm = viewer.shadowMap;
-  sm.softShadows = true; sm.size = 4096; sm.darkness = 0.38; sm.maximumDistance = 4000;
+  sm.softShadows = true; sm.size = TOUCH ? 2048 : 4096; sm.darkness = 0.38; sm.maximumDistance = 4000;
   scene.primitives.primitiveAdded.addEventListener(paintDaylight);
   viewer.imageryLayers.layerAdded.addEventListener(paintDaylight);
   setBase($('base').value);
@@ -122,11 +130,31 @@ if (viewer) {
   }, C.ScreenSpaceEventType.LEFT_CLICK);
 }
 
+function restoreCamera() {
+  const { camera, frameState } = scene;
+  frameState.camera = camera;
+  frameState.cullingVolume = camera.frustum.computeCullingVolume(camera.positionWC, camera.directionWC, camera.upWC);
+}
+
+function stopView() {
+  viewer.useDefaultRenderLoop = false;
+  viewer = null;
+  horTok++; cmpTok++; calcTok++; hereTok++;
+  stopPlay();
+  msg('Der Browser hat die 3D-Ansicht beendet. Bitte die Seite neu laden.');
+}
+
 function setDaylight(sp) {
   const behindMountain = st.horizon != null && sp.el <= horizonAt(st.horizon, sp.az);
   daylight = Math.min(1, Math.max(0, (sp.el + 12) / 18), behindMountain ? 0.5 : 1);
+  const shadowsReturn = !viewer.shadows && !behindMountain;
   viewer.shadows = !behindMountain;
   paintDaylight();
+  if (shadowsReturn) requestAnimationFrame(() => scene.requestRender());
+}
+
+function tilesets() {
+  return Array.from({ length: scene.primitives.length }, (_, i) => scene.primitives.get(i)).filter(p => p instanceof C.Cesium3DTileset);
 }
 
 function paintDaylight() {
@@ -138,10 +166,8 @@ function paintDaylight() {
     layer.saturation = 0.5 + 0.5 * f;
   }
   scene.light.intensity = SUN_INTENSITY * (0.3 + 0.7 * f);
-  for (let i = 0; i < scene.primitives.length; i++) {
-    const p = scene.primitives.get(i);
-    if (p instanceof C.Cesium3DTileset) p.imageBasedLighting.imageBasedLightingFactor = new C.Cartesian2(0.35 + 0.65 * f, 0.35 + 0.65 * f);
-  }
+  for (const ts of tilesets()) ts.imageBasedLighting.imageBasedLightingFactor = new C.Cartesian2(0.35 + 0.65 * f, 0.35 + 0.65 * f);
+  scene.requestRender();
 }
 
 async function setTrees(on) {
@@ -172,8 +198,10 @@ async function setPoint(lon, lat, label, h, fly) {
   update(); drawProfile(); saveUrl();
   if (!viewer) return;
   if (!fly) { refreshHorizon(); return; }
+  for (const ts of tilesets()) ts.trimLoadedTiles();
   let gh = 500;
   try { const g = await groundHeight(); if (Number.isFinite(g)) gh = g; } catch (e) { /* keep default */ }
+  if (!viewer) return;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   viewer.camera.flyToBoundingSphere(new C.BoundingSphere(C.Cartesian3.fromDegrees(lon, lat, gh), 60), {
     offset: new C.HeadingPitchRange(0, rad(-35), 480), duration: still ? 0 : 1.8,
@@ -256,17 +284,14 @@ async function computeShade(place, h, { isStale, onProgress }) {
   const cells = shadeCells(place.horizon, place.lat), shade = emptyShade(place.lat);
   const stride = Math.max(1, Math.round(cells.length / WARM_UP_RAYS));
   await Promise.all(cells.filter((_, i) => i % stride === 0).map(c => loadTilesAlong(sunRay(place, h, c), [marker])));
-  let slice = SHADE_FRAME_MS;
   for (let i = 0; i < cells.length;) {
     if (isStale()) return null;
-    for (const end = performance.now() + slice; i < cells.length && performance.now() < end; i++) {
+    for (const end = performance.now() + SHADE_FRAME_MS; i < cells.length && performance.now() < end; i++) {
       const by = blockedByObjects(place, cells[i], h);
       if (by) addShade(shade, cells[i], by.kind);
     }
     onProgress(i / cells.length);
-    const paused = performance.now();
     await new Promise(requestAnimationFrame);
-    slice = Math.max(SHADE_FRAME_MS, performance.now() - paused);
   }
   return shade;
 }
@@ -347,12 +372,12 @@ async function refreshShade() {
 let cmpTok = 0;
 function setCompare(place) {
   st.compare = place;
-  msg('');
+  if (viewer) msg('');
   drawYear(); saveUrl(); refreshCompare();
 }
 async function refreshCompare() {
   const tok = ++cmpTok, place = st.compare;
-  if (!place || place.shade || !st.shade) return;
+  if (!viewer || !place || place.shade || !st.shade) return;
   const isStale = () => tok !== cmpTok || !st.shade;
   try {
     msg('Vergleichsadresse wird berechnet …');

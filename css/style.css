@@ -216,4 +216,4 @@ select { font: inherit; font-size: 16px; min-height: 44px; appearance: none; pad
 
 .foot { max-width: 1400px; margin: 0 auto; padding: 0 max(2vw, 12px) 32px; font-size: 13px; color: var(--muted) }
 .foot a { color: inherit }
-@media (max-width: 600px) { .panel { padding: 16px } .prof .in { padding: 14px 16px } .stats dd { font-size: 17px } .hint { display: none } #compass { width: 120px; height: 120px } }
+@media (max-width: 600px) { .panel { padding: 16px } .prof .in { padding: 14px 16px } .stats dd { font-size: 17px } .hint { display: none } #here { flex-basis: 100% } #compass { width: 120px; height: 120px } }
