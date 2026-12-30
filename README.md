@@ -85,7 +85,7 @@ src/sun.js          sun position, sunrise/sunset, Swiss time zone
 src/horizon.js      terrain horizon profile and sun window
 src/diagram.js      sun path diagram (SVG)
 src/shade.js        shade of buildings and trees along the sun's path
-src/tiles.js        splits large tile catalogues into parts loaded on demand
+src/tiles.js        splits large tile catalogues into parts loaded on demand, copes with lost downloads
 src/calendar.js     date picker
 src/favorites.js    favourite spots in the browser's local storage
 src/popup.js        opening and closing of popups

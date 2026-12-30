@@ -9,7 +9,7 @@ import { initCompass } from './compass.js';
 import { initSky } from './sky.js';
 import { initFavorites } from './favorites.js';
 import { initTheme } from './theme.js';
-import { loadTreesLazily } from './tiles.js';
+import { loadTreesLazily, loadTileset } from './tiles.js';
 import { yearStats, yearRows, yearFoot, yearChart, clock, grouped, formatTotal, formatDiff } from './year.js';
 
 const $ = id => document.getElementById(id);
@@ -38,12 +38,15 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 const PLURAL = { 'Gebäude': 'Gebäude', Baum: 'Bäume', Bauwerk: 'Bauwerke' };
 const dur = m => `${Math.floor(m / 60)} h ${pad(Math.round(m % 60))} min`;
 const msg = t => { $('msg').textContent = t || ''; };
+const INCOMPLETE = 'Einige 3D-Daten konnten nicht geladen werden. Die Sonnenstunden sind deshalb Höchstwerte. Bitte die Seite neu laden.';
+const NO_HEIGHT = 'Einige 3D-Daten am Messpunkt konnten nicht geladen werden. Der Schatten lässt sich deshalb nicht berechnen. Bitte die Seite neu laden.';
+const endMsg = () => msg(st.heightLost ? NO_HEIGHT : st.shade?.incomplete || st.compare?.shade?.incomplete ? INCOMPLETE : '');
 
 /* ---------- state ---------- */
 const today = () => { const n = new Date(); return { y: n.getFullYear(), mo: n.getMonth() + 1, d: n.getDate() }; };
 const minuteNow = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 const st = {
-  lat: 46.94650, lon: 7.44400, h: null, ground: null, label: 'Bundesplatz, Bern',
+  lat: 46.94650, lon: 7.44400, h: null, heightLost: false, ground: null, label: 'Bundesplatz, Bern',
   ...today(), t: 720,
   profile: null, horizon: null, shade: null, compare: null, view: 'day'
 };
@@ -59,6 +62,8 @@ try {
 /* ---------- viewer ---------- */
 let viewer, scene, terrain, marker, rose, sky, trees = null, daylight = 1;
 const SUN_INTENSITY = 2;
+const lostOrigins = new Set();
+const openTileset = (url, options) => loadTileset(C, url, options, origin => lostOrigins.add(String(origin)));
 const ready = {};
 if (!C) msg('Die 3D-Bibliothek konnte nicht geladen werden. Internetverbindung prüfen.');
 else {
@@ -97,14 +102,14 @@ if (viewer) {
   ready.tiles = (async () => {
     for (const u of URLS.buildings) {
       try {
-        const ts = await C.Cesium3DTileset.fromUrl(u, { maximumScreenSpaceError: 8 });
+        const ts = await openTileset(u, { maximumScreenSpaceError: 8 });
         ts.shadows = C.ShadowMode.ENABLED;
         return scene.primitives.add(ts);
       } catch (e) { /* try the next release */ }
     }
     msg('3D-Gebäude nicht erreichbar.');
   })();
-  ready.structures = C.Cesium3DTileset.fromUrl(URLS.tlm, { maximumScreenSpaceError: 8 })
+  ready.structures = openTileset(URLS.tlm, { maximumScreenSpaceError: 8 })
     .then(ts => { ts.shadows = C.ShadowMode.ENABLED; scene.primitives.add(ts); }).catch(() => {});
   ready.trees = setTrees($('trees').getAttribute('aria-pressed') === 'true');
   Promise.all([ready.terrain, ready.tiles]).then(() => { if ($('msg').textContent.startsWith('3D-Daten')) msg(''); });
@@ -174,7 +179,7 @@ async function setTrees(on) {
   $('trees').setAttribute('aria-pressed', on);
   if (!viewer) return;
   if (!trees && on) {
-    try { trees = scene.primitives.add(await C.Cesium3DTileset.fromUrl(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
+    try { trees = scene.primitives.add(await openTileset(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
     catch (err) { msg('Vegetationsdaten nicht erreichbar.'); }
   }
   if (trees) trees.show = on;
@@ -193,7 +198,7 @@ function setBase(v) {
 async function setPoint(lon, lat, label, h, fly) {
   stopPlay();
   horTok++;
-  Object.assign(st, { lon, lat, label, h: h ?? null, ground: null, profile: null, horizon: null, shade: null });
+  Object.assign(st, { lon, lat, label, h: h ?? null, heightLost: false, ground: null, profile: null, horizon: null, shade: null });
   if (marker) marker.position = C.Cartesian3.fromDegrees(lon, lat, h ?? 0);
   update(); drawProfile(); saveUrl();
   if (!viewer) return;
@@ -232,19 +237,24 @@ function pickObject(ray, exclude) {
     return hit?.object && hit.position ? hit : null;
   } finally { scene.globe.show = sky.sunLayer.show = true; }
 }
-const loadTilesAlong = (ray, exclude) => scene.pickFromRayMostDetailed(ray, exclude, PICK_WIDTH);
+async function loadTilesAlong(ray, exclude) {
+  const origin = String(ray.origin);
+  lostOrigins.delete(origin);
+  await scene.pickFromRayMostDetailed(ray, exclude, PICK_WIDTH);
+  return !lostOrigins.has(origin);
+}
 const objectsReady = () => Promise.all([ready.tiles, ready.structures, ready.trees]);
 
 async function measureHeight(lon, lat) {
   const ground = await terrainHeight(lon, lat);
-  if (!Number.isFinite(ground)) return 0;
+  if (!Number.isFinite(ground)) return { height: 0, complete: true };
   await objectsReady();
   const above = C.Cartesian3.fromDegrees(lon, lat, ground + PROBE_HEIGHT);
   const down = C.Cartesian3.negate(C.Ellipsoid.WGS84.geodeticSurfaceNormal(above), new C.Cartesian3());
   const ray = new C.Ray(above, down), exclude = trees ? [marker, trees] : [marker];
-  await loadTilesAlong(ray, exclude);
+  const complete = await loadTilesAlong(ray, exclude);
   const hit = pickObject(ray, exclude);
-  return hit ? Math.max(ground, C.Cartographic.fromCartesian(hit.position).height) : ground;
+  return { height: hit ? Math.max(ground, C.Cartographic.fromCartesian(hit.position).height) : ground, complete };
 }
 
 let heightJob = null;
@@ -252,13 +262,13 @@ let heightJob = null;
 async function pointHeight() {
   if (st.h != null) return st.h;
   const { lon, lat } = st;
-  if (heightJob?.lon !== lon || heightJob.lat !== lat) heightJob = { lon, lat, height: measureHeight(lon, lat).catch(() => 0) };
-  const h = await heightJob.height;
-  if (isCurrent(lon, lat)) { st.h = h; showHeight(); }
-  return h;
+  if (heightJob?.lon !== lon || heightJob.lat !== lat) heightJob = { lon, lat, result: measureHeight(lon, lat).catch(() => ({ height: 0, complete: true })) };
+  const { height, complete } = await heightJob.result;
+  if (isCurrent(lon, lat)) { st.h = height; st.heightLost = !complete; showHeight(); }
+  return height;
 }
 function showHeight() {
-  $('sAlt').textContent = st.h == null ? '…' : st.h ? `${grouped(Math.round(st.h))} m ü. M.` : 'unbekannt';
+  $('sAlt').textContent = st.h == null ? '…' : st.h && !st.heightLost ? `${grouped(Math.round(st.h))} m ü. M.` : 'unbekannt';
 }
 
 /* ---------- shadow checks ---------- */
@@ -283,7 +293,8 @@ async function computeShade(place, h, { isStale, onProgress }) {
   await objectsReady();
   const cells = shadeCells(place.horizon, place.lat), shade = emptyShade(place.lat);
   const stride = Math.max(1, Math.round(cells.length / WARM_UP_RAYS));
-  await Promise.all(cells.filter((_, i) => i % stride === 0).map(c => loadTilesAlong(sunRay(place, h, c), [marker])));
+  const complete = await Promise.all(cells.filter((_, i) => i % stride === 0).map(c => loadTilesAlong(sunRay(place, h, c), [marker])));
+  shade.incomplete = complete.includes(false);
   for (let i = 0; i < cells.length;) {
     if (isStale()) return null;
     for (const end = performance.now() + SHADE_FRAME_MS; i < cells.length && performance.now() < end; i++) {
@@ -345,7 +356,7 @@ async function refreshHorizon() {
     st.horizon = prof;
     const above = Number.isFinite(ground) ? h - ground : 0;
     $('dNote').textContent = 'Die Silhouette zeigt die Berge rund um den Messpunkt (Gelände bis 25 km). '
-      + (above > 2 ? `Der Messpunkt liegt auf einem Gebäude, etwa ${Math.round(above)} m über Boden. ` : 'Der Messpunkt liegt am Boden. ')
+      + (st.heightLost ? '' : above > 2 ? `Der Messpunkt liegt auf einem Gebäude, etwa ${Math.round(above)} m über Boden. ` : 'Der Messpunkt liegt am Boden. ')
       + 'Gelbe Linie: Sonnenbahn am gewählten Tag mit Stundenmarken, gestrichelt: 21. Juni und 21. Dezember.';
     msg('');
     update();
@@ -357,13 +368,16 @@ async function refreshHorizon() {
 
 async function refreshShade() {
   const tok = horTok;
-  const shade = await computeShade({ ...st }, await pointHeight(), {
+  const h = await pointHeight();
+  if (tok !== horTok) return;
+  if (st.heightLost) { endMsg(); return; }
+  const shade = await computeShade({ ...st }, h, {
     isStale: () => tok !== horTok,
     onProgress: f => msg(`Schatten von Gebäuden und Bäumen … ${Math.round(f * 100)} %`)
   });
   if (!shade) return;
   st.shade = shade;
-  msg('');
+  endMsg();
   update();
   refreshCompare();
 }
@@ -372,7 +386,7 @@ async function refreshShade() {
 let cmpTok = 0;
 function setCompare(place) {
   st.compare = place;
-  if (viewer) msg('');
+  if (viewer) endMsg();
   drawYear(); saveUrl(); refreshCompare();
 }
 async function refreshCompare() {
@@ -381,14 +395,15 @@ async function refreshCompare() {
   const isStale = () => tok !== cmpTok || !st.shade;
   try {
     msg('Vergleichsadresse wird berechnet …');
-    const h = await measureHeight(place.lon, place.lat);
+    const { height: h, complete } = await measureHeight(place.lon, place.lat);
+    if (!complete) throw new Error('3D data missing at the comparison address');
     const horizon = await computeHorizon(C, await ready.terrain, place.lat, place.lon, h + EYE);
     const shade = await computeShade({ ...place, horizon }, h, {
       isStale, onProgress: f => msg(`Vergleichsadresse wird berechnet … ${Math.round(f * 100)} %`)
     });
     if (!shade) return;
     Object.assign(place, { horizon, shade });
-    msg('');
+    endMsg();
     drawYear();
   } catch (e) {
     if (!isStale()) msg('Vergleichsadresse konnte nicht berechnet werden.');
@@ -411,9 +426,10 @@ function drawYear() {
   $('yTitle').textContent = `Mögliche Sonnenstunden ${st.y}`;
   $('yNameA').textContent = $('yColA').textContent = st.label;
   $('yNameB').textContent = $('yColB').textContent = st.compare?.label ?? '';
-  $('ySumA').textContent = a ? formatTotal(a.year.total) : '…';
-  $('ySumB').textContent = b ? formatTotal(b.year.total) : '…';
-  $('ySumD').textContent = b ? formatDiff(a.year.total, b.year.total) : '…';
+  const sum = (stats, { shade }) => (shade.incomplete ? 'max. ' : '') + formatTotal(stats.year.total);
+  $('ySumA').textContent = a ? sum(a, st) : '…';
+  $('ySumB').textContent = b ? sum(b, st.compare) : '…';
+  $('ySumD').textContent = !b ? '…' : st.shade.incomplete || st.compare.shade.incomplete ? 'ungenau' : formatDiff(a.year.total, b.year.total);
   $('ySubA').textContent = a ? lossText(a) : '';
   $('ySubB').textContent = b ? lossText(b) : '';
   $('yChart').innerHTML = a ? yearChart(MONTHS, a, b) : '';
@@ -468,19 +484,20 @@ function update() {
   $('sEl').textContent = `${sp.el.toFixed(1)}°`;
   $('sLen').textContent = dur(dt.len);
   showHeight();
+  const exact = st.shade && !st.shade.incomplete;
   let shaded = [], sunText = '…', bigSun = '…', loss = '';
   let sunSpans = dt.rise == null ? [] : [[dt.rise, dt.set]];
   if (st.horizon) {
     const w = sunWindow(st.horizon, st.y, st.mo, st.d, st.lat, st.lon, 2, objectShade(st));
     sunSpans = w.spans; shaded = w.shaded;
-    sunText = (st.shade ? '' : 'max. ') + dur(w.sun);
+    sunText = (exact ? '' : 'max. ') + dur(w.sun);
     bigSun = clock(w.sun);
     loss = byKind(w.by, clock);
     $('sMt').textContent = w.first == null ? 'keine Sonne' : `${hm(w.first)}–${hm(w.last)}`;
   } else $('sMt').textContent = '…';
   $('sSun').textContent = sunText;
   $('bigSun').textContent = bigSun;
-  $('bigLabel').textContent = `${st.shade ? 'Sonne' : 'Höchstens Sonne'} am ${st.d}. ${MONTHS[st.mo - 1]}`;
+  $('bigLabel').textContent = `${exact ? 'Sonne' : 'Höchstens Sonne'} am ${st.d}. ${MONTHS[st.mo - 1]}`;
   $('leafMonth').textContent = MONTHS[st.mo - 1];
   $('leafDay').textContent = st.d;
   $('leafWeek').textContent = `${new Date(st.y, st.mo - 1, st.d).toLocaleDateString('de-CH', { weekday: 'long' })}, ${st.y}`;
@@ -648,7 +665,7 @@ initSearch({ input: $('cq'), list: $('csugg'), onPick: setCompare, onClear: () =
 /* ---------- favorites ---------- */
 const favorites = initFavorites({
   button: $('favBtn'), popup: $('favs'),
-  current: () => ({ lat: st.lat, lon: st.lon, h: st.h || null, label: st.label }),
+  current: () => ({ lat: st.lat, lon: st.lon, h: st.heightLost ? null : st.h || null, label: st.label }),
   onSave: label => { st.label = label; update(); saveUrl(); },
   onPick: f => { $('q').value = f.label; setPoint(f.lon, f.lat, f.label, f.h, true); }
 });
