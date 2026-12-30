@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+### Fixed
+- The 3D view no longer flickers on iPhones
+- The app no longer reloads unexpectedly while in use on iPhones
+
 ## [1.2.3] - 2026-12-20
 
 ### Added
