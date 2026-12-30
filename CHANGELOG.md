@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-30
+## [1.3.1] - 2026-12-30
+
+### Changed
+- Sun hours are now marked as an upper bound when 3D data for the area is missing, since some shadows may not be accounted for
 
 ### Fixed
-- The 3D view no longer flickers on iPhones
-- The app no longer reloads unexpectedly while in use on iPhones
+- Trees now disappear reliably when you switch them off while they are still loading
+- The shade calculation no longer gets stuck when part of the map data fails to download
+- The 3D view no longer flickers or reloads the page unexpectedly on iPhones
 
 ## [1.2.3] - 2026-12-20
 
