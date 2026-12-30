@@ -60,7 +60,7 @@ try {
 } catch (e) { /* ignore malformed links */ }
 
 /* ---------- viewer ---------- */
-let viewer, scene, terrain, marker, rose, sky, trees = null, daylight = 1;
+let viewer, scene, terrain, marker, rose, sky, trees = null, treesLoading = null, daylight = 1;
 const SUN_INTENSITY = 2;
 const lostOrigins = new Set();
 const openTileset = (url, options) => loadTileset(C, url, options, origin => lostOrigins.add(String(origin)));
@@ -176,14 +176,17 @@ function paintDaylight() {
   scene.requestRender();
 }
 
+const treesOn = () => $('trees').getAttribute('aria-pressed') === 'true';
+async function loadTrees() {
+  try { trees = scene.primitives.add(await openTileset(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
+  catch (err) { msg('Vegetationsdaten nicht erreichbar.'); }
+  treesLoading = null;
+}
 async function setTrees(on) {
   $('trees').setAttribute('aria-pressed', on);
   if (!viewer) return;
-  if (!trees && on) {
-    try { trees = scene.primitives.add(await openTileset(URLS.trees)); trees.shadows = C.ShadowMode.ENABLED; }
-    catch (err) { msg('Vegetationsdaten nicht erreichbar.'); }
-  }
-  if (trees) trees.show = on;
+  if (!trees && on) await (treesLoading ??= loadTrees());
+  if (trees) trees.show = treesOn();
 }
 
 function setBase(v) {
@@ -245,7 +248,7 @@ async function loadTilesAlong(ray, exclude) {
   return !lostOrigins.has(origin);
 }
 const objectsReady = () => Promise.all([ready.tiles, ready.structures, ready.trees]);
-const treesMissing = () => !trees && $('trees').getAttribute('aria-pressed') === 'true';
+const treesMissing = () => !trees && treesOn();
 
 async function measureHeight(lon, lat) {
   const ground = await terrainHeight(lon, lat);
